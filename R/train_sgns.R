@@ -74,10 +74,6 @@ train_sgns.tokens <- function(
     if (samples < 1) stop("samples must be a positive integer")
   }
   
-  min_count <- context$min_count
-  vocab_size <- context$vocab_size
-  vocab_coverage <- context$vocab_coverage
-  vocab_keep <- context$vocab_keep
   context_smoothing <- context$context_smoothing
   subsample <- context$subsample
   weights <- context$weights
@@ -87,49 +83,11 @@ train_sgns.tokens <- function(
   include_target <- context$include_target
   clean_distance <- context$clean_distance
   
-  # Apply vocabulary filtering in R (matching fcm() logic exactly)
+  # Apply vocabulary filtering in R (same helper as fcm())
+  x <- .as_tokens_list(x)
   types <- quanteda::types(x)
-  n_types <- length(types)
-  keep_types <- rep(TRUE, n_types)
-  
-  # Get frequencies once (used by multiple filters)
-  freqs <- NULL
-  if (!is.null(vocab_keep) || !is.null(vocab_size) || !is.null(vocab_coverage) || !is.null(min_count)) {
-    freqs <- colSums(quanteda::dfm(x, tolower = FALSE))
-    # Sort by frequency (descending) for vocab_size and vocab_coverage
-    freqs <- sort(freqs, decreasing = TRUE)
-  }
-  
-  # Apply vocab filters in order: vocab_size → vocab_coverage → min_count → vocab_keep
-  if (!is.null(vocab_size)) {
-    limit_types <- head(names(freqs), vocab_size)
-    keep_types <- keep_types & (types %in% limit_types)
-  }
-  
-  if (!is.null(vocab_coverage)) {
-    total_tokens <- sum(freqs)
-    cum_freq <- cumsum(freqs) / total_tokens
-    cutoff_idx <- which(cum_freq >= vocab_coverage)[1]
-    if (is.na(cutoff_idx)) cutoff_idx <- length(freqs)
-    coverage_types <- head(names(freqs), cutoff_idx)
-    keep_types <- keep_types & (types %in% coverage_types)
-  }
-  
-  if (!is.null(min_count) && min_count > 1) {
-    # Match types with their frequencies
-    m <- match(types, names(freqs))
-    type_freqs <- freqs[m]
-    type_freqs[is.na(type_freqs)] <- 0
-    
-    # Apply min_count filter
-    min_count_filter <- type_freqs >= min_count
-    keep_types <- keep_types & min_count_filter
-  }
-  
-  if (!is.null(vocab_keep)) {
-    # Force include vocab_keep words (OR condition)
-    keep_types <- keep_types | (types %in% vocab_keep)
-  }
+  freqs <- .type_freqs(x)
+  keep_types <- .select_types(freqs, context)
 
   # Get list of types to keep - will pass to C++ to filter vocabulary
   # This ensures C++ uses exactly the same vocabulary as fcm()
@@ -142,15 +100,11 @@ train_sgns.tokens <- function(
   type_widths <- rep(1.0, n_types)
   
   if (distance_metric == "characters") {
-    freqs <- colSums(quanteda::dfm(x, tolower = FALSE))
-    m <- match(types, names(freqs))
     type_widths <- nchar(types)
-    type_widths <- type_widths / weighted.mean(type_widths, w = freqs[m])
+    type_widths <- type_widths / weighted.mean(type_widths, w = freqs)
   } else if (distance_metric == "surprisal") {
-    freqs <- colSums(quanteda::dfm(x, tolower = FALSE))
     total_tokens <- sum(freqs)
-    m <- match(types, names(freqs))
-    probs <- freqs[m] / total_tokens
+    probs <- unname(freqs) / total_tokens
     probs[is.na(probs) | probs == 0] <- 1.0 / total_tokens
     type_widths <- -log(probs)
     type_widths <- type_widths / weighted.mean(type_widths, w = probs)

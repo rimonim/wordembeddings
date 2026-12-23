@@ -34,6 +34,18 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// count_types_cpp
+NumericVector count_types_cpp(List tokens_list, int n_types);
+RcppExport SEXP _wordembeddings_count_types_cpp(SEXP tokens_listSEXP, SEXP n_typesSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< List >::type tokens_list(tokens_listSEXP);
+    Rcpp::traits::input_parameter< int >::type n_types(n_typesSEXP);
+    rcpp_result_gen = Rcpp::wrap(count_types_cpp(tokens_list, n_types));
+    return rcpp_result_gen;
+END_RCPP
+}
 // glove_fit_cpp
 List glove_fit_cpp(const IntegerVector& i_indices, const IntegerVector& j_indices, const NumericVector& x_values, const int n_rows, const int n_cols, const int n_dims, const double x_max, const double alpha, const double lr, const int epochs, const std::string& weight_type_str, const bool fix_bias, const NumericVector& row_sums, const NumericVector& col_sums, const std::string& init_type, const int seed, const bool verbose, const bool shuffle, const int threads, const bool include_word_embeddings, const bool include_context_embeddings, const double regularization);
 RcppExport SEXP _wordembeddings_glove_fit_cpp(SEXP i_indicesSEXP, SEXP j_indicesSEXP, SEXP x_valuesSEXP, SEXP n_rowsSEXP, SEXP n_colsSEXP, SEXP n_dimsSEXP, SEXP x_maxSEXP, SEXP alphaSEXP, SEXP lrSEXP, SEXP epochsSEXP, SEXP weight_type_strSEXP, SEXP fix_biasSEXP, SEXP row_sumsSEXP, SEXP col_sumsSEXP, SEXP init_typeSEXP, SEXP seedSEXP, SEXP verboseSEXP, SEXP shuffleSEXP, SEXP threadsSEXP, SEXP include_word_embeddingsSEXP, SEXP include_context_embeddingsSEXP, SEXP regularizationSEXP) {
@@ -126,6 +138,7 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_wordembeddings_fcm_cpp", (DL_FUNC) &_wordembeddings_fcm_cpp, 14},
+    {"_wordembeddings_count_types_cpp", (DL_FUNC) &_wordembeddings_count_types_cpp, 2},
     {"_wordembeddings_glove_fit_cpp", (DL_FUNC) &_wordembeddings_glove_fit_cpp, 22},
     {"_wordembeddings_sgns_streaming_cpp", (DL_FUNC) &_wordembeddings_sgns_streaming_cpp, 24},
     {"_wordembeddings_sgns_from_fcm_cpp", (DL_FUNC) &_wordembeddings_sgns_from_fcm_cpp, 14},

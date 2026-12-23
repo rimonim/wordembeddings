@@ -11,7 +11,7 @@ An object of class \code{SVT_SparseArray} of dimension 5000 x 5000 x 50.
 fcm_blogs
 }
 \description{
-A 3-dimensional \link[SparseArray:SVT_SparseArray-class]{SVT_SparseArray} (10,000 × 10,000 × 100)
+A 3-dimensional \link[SparseArray:SVT_SparseArray]{SVT_SparseArray} (10,000 × 10,000 × 100)
 representing a stack of 100 feature-co-occurence matrices. Co-occurrence data
 were collected from the 100 authors with most total tokens in the Blog
 Authorship Corpus (Schler et al., 2006), with an unweighted symmetrical

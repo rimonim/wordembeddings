@@ -5,6 +5,10 @@ fcm_cpp <- function(tokens_list, type_widths_r, keep_types_r, window_size, weigh
     .Call(`_wordembeddings_fcm_cpp`, tokens_list, type_widths_r, keep_types_r, window_size, weights_vec_r, weights_mode, include_target, decay_type, decay_param, asymmetric, forward_weight, backward_weight, verbose, n_threads)
 }
 
+count_types_cpp <- function(tokens_list, n_types) {
+    .Call(`_wordembeddings_count_types_cpp`, tokens_list, n_types)
+}
+
 glove_fit_cpp <- function(i_indices, j_indices, x_values, n_rows, n_cols, n_dims, x_max, alpha, lr, epochs, weight_type_str, fix_bias, row_sums, col_sums, init_type, seed, verbose, shuffle, threads, include_word_embeddings, include_context_embeddings, regularization) {
     .Call(`_wordembeddings_glove_fit_cpp`, i_indices, j_indices, x_values, n_rows, n_cols, n_dims, x_max, alpha, lr, epochs, weight_type_str, fix_bias, row_sums, col_sums, init_type, seed, verbose, shuffle, threads, include_word_embeddings, include_context_embeddings, regularization)
 }

@@ -18,7 +18,8 @@ context_spec(
   context_smoothing = 0.75,
   target_smoothing = 1,
   subsample = 0.001,
-  clean_distance = TRUE
+  clean_distance = TRUE,
+  vocab = NULL
 )
 }
 \arguments{
@@ -57,12 +58,18 @@ context (distance 0).}
 
 \item{target_smoothing}{Power to raise target word frequencies. Default is 1 (no smoothing).}
 
-\item{subsample}{Subsampling threshold for frequent words (Mikolov et al. 2013). Default is 1e-3.}
+\item{subsample}{Subsampling threshold for frequent words (Mikolov et al. 2013). Default is 1e-3.
+Used by \code{\link[=train_sgns]{train_sgns()}} only. For co-occurrence counts, see \code{\link[=fcm_subsample]{fcm_subsample()}}.}
 
 \item{clean_distance}{Logical. If TRUE (default), distance is calculated using original token positions
 (before vocab filtering and subsampling). If FALSE, distance is calculated using
 only the retained tokens. Clean distance provides more interpretable weighting but may be
 slightly slower when using character-based distance metrics.}
+
+\item{vocab}{Optional character vector giving the exact vocabulary, in order. The
+other vocabulary settings are then ignored. \code{\link[=fcm]{fcm()}} returns a row and column for
+every word in \code{vocab}, including words that do not occur, so that matrices from
+different corpora line up. \code{\link[=train_sgns]{train_sgns()}} can only train words that occur.}
 }
 \value{
 A \code{context_spec} object containing the context configuration.
@@ -87,8 +94,9 @@ ctx <- context_spec(window = 3, weights = c(0.5, 0.8, 1.0))
 ctx <- context_spec(window = 5, weights = "linear", clean_distance = TRUE)
 
 # Use with FCM
-fcm_mat <- fcm(tokens, context = ctx)
+toks <- quanteda::tokens(c("the cat sat on the mat", "the dog sat on the cat"))
+fcm_mat <- fcm(toks, context = ctx)
 
 # Use with SGNS (streaming mode)
-model <- train_sgns(tokens, context = ctx, n_dims = 100)
+model <- train_sgns(toks, context = ctx, n_dims = 5, threads = 1, verbose = FALSE)
 }

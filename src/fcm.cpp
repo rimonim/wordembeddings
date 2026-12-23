@@ -246,7 +246,8 @@ List fcm_cpp(List tokens_list,
         int tid = omp_get_thread_num();
         MapType& local_counts = thread_maps[tid];
         
-#pragma omp for schedule(dynamic)
+// static: each thread gets the same documents, so rounding is the same every run
+#pragma omp for schedule(static)
         for (int d = 0; d < n_docs; ++d) {
             process_document(
                 doc_ptrs[d], doc_lens[d],
@@ -304,4 +305,20 @@ List fcm_cpp(List tokens_list,
         Named("x") = x,
         Named("dims") = IntegerVector::create(type_widths.size(), type_widths.size())
     );
+}
+
+// Number of occurrences of each type; padding (0) is skipped
+// [[Rcpp::export]]
+NumericVector count_types_cpp(List tokens_list, int n_types) {
+    NumericVector freqs(n_types);
+    for (R_xlen_t d = 0; d < tokens_list.size(); ++d) {
+        SEXP doc = tokens_list[d];
+        if (TYPEOF(doc) != INTSXP) continue;
+        const int* tokens = INTEGER(doc);
+        R_xlen_t n = Rf_xlength(doc);
+        for (R_xlen_t k = 0; k < n; ++k) {
+            if (tokens[k] > 0 && tokens[k] <= n_types) freqs[tokens[k] - 1] += 1.0;
+        }
+    }
+    return freqs;
 }

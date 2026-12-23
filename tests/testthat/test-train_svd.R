@@ -349,3 +349,24 @@ test_that("train_svd weights preserve zero entries correctly", {
   expect_true(!is.null(result$word_embeddings))
   expect_true(all(is.finite(result$word_embeddings[1, ])))
 })
+
+test_that("train_svd scales a single dimension by its singular value", {
+  fcm_mat <- make_test_fcm()
+  plain <- train_svd(fcm_mat, n_dims = 1, output = "all")
+  scaled <- train_svd(fcm_mat, n_dims = 1, eig = 1, output = "all")
+  d <- svd(as.matrix(fcm_mat))$d[1]
+  expect_equal(abs(scaled$word_embeddings), abs(plain$word_embeddings) * d)
+  expect_equal(abs(scaled$context_embeddings), abs(plain$context_embeddings) * d)
+})
+
+test_that("train_svd_context uses eig", {
+  fcm_mat <- make_test_fcm()
+  expect_equal(
+    train_svd_context(fcm_mat, n_dims = 5, eig = 1),
+    train_svd(fcm_mat, n_dims = 5, eig = 1, output = "context_embeddings")$context_embeddings
+  )
+})
+
+test_that("train_svd rejects an unknown output", {
+  expect_error(train_svd(make_test_fcm(), n_dims = 5, output = "both"), "should be one of")
+})

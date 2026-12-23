@@ -1,3 +1,9 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^data-raw$
+^benchmarks$
+^\.vscode$
+^\.DS_Store$
+^IMPLEMENTATION_STACK_COMPARISON\.md$
+^profile_sgns\.R$
+^test_.*\.R$

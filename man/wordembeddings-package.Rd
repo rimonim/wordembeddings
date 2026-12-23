@@ -11,5 +11,10 @@ The various algorithms for training word embeddings (e.g. word2vec, GloVe, fastT
 \author{
 \strong{Maintainer}: Louis Teitelbaum \email{louist@post.bgu.ac.il} (\href{https://orcid.org/0009-0001-9347-0145}{ORCID}) [copyright holder]
 
+Authors:
+\itemize{
+  \item Louis Teitelbaum \email{louist@post.bgu.ac.il} (\href{https://orcid.org/0009-0001-9347-0145}{ORCID}) [copyright holder]
+}
+
 }
 \keyword{internal}

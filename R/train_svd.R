@@ -27,6 +27,7 @@ train_svd <- function(
 	output = "word_embeddings",
 	opts = list()
 ) {
+	output <- match.arg(output, c("word_embeddings", "context_embeddings", "all"))
 	include_word_embeddings <- output %in% c("word_embeddings", "all")
 	include_context_embeddings <- output %in% c("context_embeddings", "all")
 	nv <- 0
@@ -51,6 +52,10 @@ train_svd <- function(
 	}
 	# compute SVD
 	svd <- RSpectra::svds(fcm, k = n_dims, nu = nu, nv = nv, opts = opts)
+	if (length(svd$d) < n_dims) {
+		stop("The SVD converged for only ", length(svd$d), " of ", n_dims, " dimensions. ",
+			"Try a higher `maxitr` or `ncv` in `opts`, or fewer dimensions.")
+	}
 	if (length(eig) == 2) {
 		r_eig <- eig[1]
 		c_eig <- eig[2]
@@ -62,7 +67,7 @@ train_svd <- function(
 	}
 	if (include_word_embeddings) {
 		if (r_eig != 0) {
-			word_embeddings <- svd$u %*% diag(svd$d^r_eig)
+			word_embeddings <- sweep(svd$u, 2, svd$d^r_eig, `*`)
 		} else {
 			word_embeddings <- svd$u
 		}
@@ -71,7 +76,7 @@ train_svd <- function(
 	}
 	if (include_context_embeddings) {
 		if (c_eig != 0) {
-			context_embeddings <- t( diag(svd$d^c_eig) %*% t(svd$v) ) 
+			context_embeddings <- sweep(svd$v, 2, svd$d^c_eig, `*`)
 		} else {
 			context_embeddings <- svd$v
 		}
@@ -86,5 +91,5 @@ train_svd <- function(
 #' @rdname train_svd
 #' @export
 train_svd_context <- function(fcm, n_dims = 100, eig = 0) {
-	train_svd(fcm = fcm, n_dims = n_dims, eig = 0, output = "context_embeddings")$context_embeddings
+	train_svd(fcm = fcm, n_dims = n_dims, eig = eig, output = "context_embeddings")$context_embeddings
 }

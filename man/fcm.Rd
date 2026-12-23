@@ -20,3 +20,14 @@ fcm(x, context, tri = FALSE, verbose = FALSE, threads = NULL)
 \description{
 Create a Feature Co-occurrence Matrix
 }
+\details{
+\code{fcm()} returns distance-weighted counts. It does not apply the \code{subsample},
+\code{context_smoothing} or \code{target_smoothing} settings of \code{context}. For the same
+effects on counts, use \code{\link[=fcm_subsample]{fcm_subsample()}} and the arguments of \code{\link[=fcm_pmi]{fcm_pmi()}}.
+
+Counts from separate sets of documents add up to the counts of the whole, so
+matrices made with the same \code{vocab} (see \code{\link[=context_spec]{context_spec()}}) can be summed with \code{+}.
+
+quanteda also exports a function called \code{fcm()}. If both packages are attached,
+call \code{wordembeddings::fcm()}.
+}

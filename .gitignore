@@ -6,3 +6,7 @@ inst/doc
 IMPLEMENTATION_STACK_COMPARISON.md
 /.vscode
 .DS_Store
+
+*.o
+*.so
+*.dll

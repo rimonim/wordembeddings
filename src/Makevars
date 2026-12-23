@@ -1,2 +1,5 @@
-PKG_CXXFLAGS = $(SHLIB_OPENMP_CXXFLAGS) -O3 -DNDEBUG -march=native -ffast-math
+# No -march=native: a package built on one cluster node must run on the others.
+# No -ffast-math: it lets the compiler assume there are no NA/NaN/Inf values.
+CXX_STD = CXX17
+PKG_CXXFLAGS = $(SHLIB_OPENMP_CXXFLAGS)
 PKG_LIBS = $(SHLIB_OPENMP_CXXFLAGS)

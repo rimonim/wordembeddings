@@ -29,10 +29,15 @@
 #' @param context_smoothing Power to raise context frequencies for negative sampling. Default is 0.75.
 #' @param target_smoothing Power to raise target word frequencies. Default is 1 (no smoothing).
 #' @param subsample Subsampling threshold for frequent words (Mikolov et al. 2013). Default is 1e-3.
+#'   Used by [train_sgns()] only. For co-occurrence counts, see [fcm_subsample()].
 #' @param clean_distance Logical. If TRUE (default), distance is calculated using original token positions 
 #'   (before vocab filtering and subsampling). If FALSE, distance is calculated using 
 #'   only the retained tokens. Clean distance provides more interpretable weighting but may be 
 #'   slightly slower when using character-based distance metrics.
+#' @param vocab Optional character vector giving the exact vocabulary, in order. The
+#'   other vocabulary settings are then ignored. [fcm()] returns a row and column for
+#'   every word in `vocab`, including words that do not occur, so that matrices from
+#'   different corpora line up. [train_sgns()] can only train words that occur.
 #'
 #' @return A `context_spec` object containing the context configuration.
 #'
@@ -51,10 +56,11 @@
 #' ctx <- context_spec(window = 5, weights = "linear", clean_distance = TRUE)
 #' 
 #' # Use with FCM
-#' fcm_mat <- fcm(tokens, context = ctx)
+#' toks <- quanteda::tokens(c("the cat sat on the mat", "the dog sat on the cat"))
+#' fcm_mat <- fcm(toks, context = ctx)
 #' 
 #' # Use with SGNS (streaming mode)
-#' model <- train_sgns(tokens, context = ctx, n_dims = 100)
+#' model <- train_sgns(toks, context = ctx, n_dims = 5, threads = 1, verbose = FALSE)
 context_spec <- function(
   window = 5L,
   weights = "linear",
@@ -69,7 +75,8 @@ context_spec <- function(
   context_smoothing = 0.75,
   target_smoothing = 1.0,
   subsample = 1e-3,
-  clean_distance = TRUE
+  clean_distance = TRUE,
+  vocab = NULL
 ) {
   
   distance_metric <- match.arg(distance_metric)
@@ -84,6 +91,12 @@ context_spec <- function(
     }
   } else {
     stop("weights must be a numeric vector or a decay function name")
+  }
+  
+  if (!is.null(vocab)) {
+    if (!is.character(vocab) || length(vocab) == 0 || anyNA(vocab) || anyDuplicated(vocab)) {
+      stop("vocab must be a character vector of unique words")
+    }
   }
   
   # Validate direction
@@ -112,12 +125,14 @@ context_spec <- function(
       context_smoothing = context_smoothing,
       target_smoothing = target_smoothing,
       subsample = subsample,
-      clean_distance = as.logical(clean_distance)
+      clean_distance = as.logical(clean_distance),
+      vocab = vocab
     ),
     class = "context_spec"
   )
 }
 
+#' @method print context_spec
 #' @export
 print.context_spec <- function(x, ...) {
   cat("Context Specification:\n")

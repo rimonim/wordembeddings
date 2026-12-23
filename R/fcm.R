@@ -5,6 +5,17 @@
 #' @param tri Logical. If TRUE, return only the upper triangle (if symmetric).
 #' @param verbose Logical.
 #' @param threads Integer. Number of threads to use for parallel processing. If NULL (default), uses all available cores.
+#'
+#' @details
+#' `fcm()` returns distance-weighted counts. It does not apply the `subsample`,
+#' `context_smoothing` or `target_smoothing` settings of `context`. For the same
+#' effects on counts, use [fcm_subsample()] and the arguments of [fcm_pmi()].
+#'
+#' Counts from separate sets of documents add up to the counts of the whole, so
+#' matrices made with the same `vocab` (see [context_spec()]) can be summed with `+`.
+#'
+#' quanteda also exports a function called `fcm()`. If both packages are attached,
+#' call `wordembeddings::fcm()`.
 #' @export
 fcm <- function(x, 
                 context,
@@ -23,12 +34,11 @@ fcm <- function(x,
     distance_metric <- context$distance_metric
     direction <- context$direction
     include_target <- context$include_target
-    vocab_size <- context$vocab_size
-    vocab_coverage <- context$vocab_coverage
-    vocab_keep <- context$vocab_keep
-    min_count <- context$min_count
     
     if (!inherits(x, "tokens")) stop("x must be a quanteda tokens object")
+    if (isFALSE(context$clean_distance)) {
+        warning("fcm() always uses clean distances; ignoring `clean_distance = FALSE`.")
+    }
     
     # Handle threads
     n_threads <- -1L
@@ -105,66 +115,24 @@ fcm <- function(x,
         }
     }
     
+    x <- .as_tokens_list(x)
     types <- quanteda::types(x)
     n_types <- length(types)
+    freqs <- .type_freqs(x)
     
     # 1. Determine Vocabulary to Keep
-    keep_types <- rep(TRUE, n_types)
+    keep_types <- .select_types(freqs, context)
     
-    # Get frequencies once (used by multiple filters)
-    freqs <- NULL
-    if (!is.null(vocab_keep) || !is.null(vocab_size) || !is.null(vocab_coverage) || !is.null(min_count)) {
-        freqs <- colSums(quanteda::dfm(x, tolower = FALSE))
-        # Sort by frequency (descending) for vocab_size and vocab_coverage
-        freqs <- sort(freqs, decreasing = TRUE)
-    }
-    
-    # Apply vocab filters in order: vocab_size → vocab_coverage → min_count → vocab_keep
-    if (!is.null(vocab_size)) {
-        limit_types <- head(names(freqs), vocab_size)
-        keep_types <- keep_types & (types %in% limit_types)
-    }
-    
-    if (!is.null(vocab_coverage)) {
-        total_tokens <- sum(freqs)
-        cum_freq <- cumsum(freqs) / total_tokens
-        cutoff_idx <- which(cum_freq >= vocab_coverage)[1]
-        if (is.na(cutoff_idx)) cutoff_idx <- length(freqs)
-        coverage_types <- head(names(freqs), cutoff_idx)
-        keep_types <- keep_types & (types %in% coverage_types)
-    }
-    
-    if (!is.null(min_count) && min_count > 1) {
-        # Match types with their frequencies
-        m <- match(types, names(freqs))
-        type_freqs <- freqs[m]
-        type_freqs[is.na(type_freqs)] <- 0
-        
-        # Apply min_count filter
-        min_count_filter <- type_freqs >= min_count
-        keep_types <- keep_types & min_count_filter
-    }
-        
-    if (!is.null(vocab_keep)) {
-        # Force include vocab_keep words (OR condition)
-        keep_types <- keep_types | (types %in% vocab_keep)
-    }
-
     # 2. Determine Widths
     type_widths <- rep(1.0, n_types)
     if (distance_metric == "characters") {
-        freqs <- colSums(quanteda::dfm(x, tolower = FALSE))
-        m <- match(types, names(freqs))
         type_widths <- nchar(types)
         # set average width to 1
-        type_widths <- type_widths/weighted.mean(type_widths,w=freqs[m])
+        type_widths <- type_widths/weighted.mean(type_widths,w=freqs)
     } else if (distance_metric == "surprisal") {
         # Weight = -log(probability)
-        freqs <- colSums(quanteda::dfm(x, tolower = FALSE))
         total_tokens <- sum(freqs)
-        
-        m <- match(types, names(freqs))
-        probs <- freqs[m] / total_tokens
+        probs <- unname(freqs) / total_tokens
         probs[is.na(probs) | probs == 0] <- 1.0 / total_tokens 
         type_widths <- -log(probs)
         # set average width to 1
@@ -182,16 +150,15 @@ fcm <- function(x,
                       ordered, 
                       forward_weight, backward_weight, verbose, n_threads)
     
-    # 4. Construct Matrix
-    mat <- Matrix::sparseMatrix(i = result$i, j = result$j, x = result$x, 
-                                dims = result$dims, index1 = FALSE,
-                                dimnames = list(types, types))
+    # 4. Construct Matrix, with exactly the words in `context$vocab` if given
+    out_types <- if (is.null(context$vocab)) types[keep_types] else context$vocab
+    position <- match(types, out_types)
+    mat <- Matrix::sparseMatrix(i = position[result$i + 1L], j = position[result$j + 1L],
+                                x = result$x,
+                                dims = rep(length(out_types), 2),
+                                dimnames = list(out_types, out_types))
     
     # 5. Post-process
-    if (any(!keep_types)) {
-        mat <- mat[keep_types, keep_types]
-    }
-    
     if (!ordered) {
         # Symmetrize if not ordered
         if (tri) {

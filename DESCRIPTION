@@ -1,7 +1,7 @@
 Package: wordembeddings
 Type: Package
 Title: Create customized word embeddings using a grammar of model (hyper)parameters
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: person("Louis", "Teitelbaum", email = "louist@post.bgu.ac.il", role = c("cre", "aut", "cph"), comment = c(ORCID = "0009-0001-9347-0145"))
 Description: The various algorithms for training word embeddings (e.g. word2vec, 
     GloVe, fastText, PPMI SVD) share common underlying principles, but these 
@@ -13,6 +13,7 @@ Description: The various algorithms for training word embeddings (e.g. word2vec,
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
+LazyDataCompression: xz
 Imports:
     rlang,
     stats,

@@ -3,7 +3,7 @@
 
 #' @useDynLib wordembeddings, .registration = TRUE
 #' @importFrom Rcpp sourceCpp
-#' @importFrom RcppParallel RcppParallelLibs
+#' @importFrom stats weighted.mean
 #' @import methods
 #' @import Matrix
 NULL
