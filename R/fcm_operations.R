@@ -54,7 +54,8 @@ fcm_pmi <- function(fcm, positive = TRUE, context_smoothing = 1, target_smoothin
 	stopifnot(
 		"Unsupported fcm type: must be Quanteda fcm, sparseMatrix, matrix, 2D/3D array, or 2D/3D SparseArray" = (is_sparseMatrix || is_quanteda || is_SparseArray || is.array(fcm)) && (length(dim(fcm)) %in% c(2,3))
 	)
-	if (any(fcm < 0)) warning("fcm includes negative values. Treating these as zero in calculation...")
+	has_negative <- if (is_sparseMatrix) any(fcm@x < 0) else any(fcm < 0)
+	if (has_negative) warning("fcm includes negative values. Treating these as zero in calculation...")
 	if (length(dim(fcm)) == 3) {
 		fcm_ids <- dimnames(fcm)[[3]]
 		fcm <- lapply(seq_len(dim(fcm)[3]), function(i) {
@@ -66,9 +67,11 @@ fcm_pmi <- function(fcm, positive = TRUE, context_smoothing = 1, target_smoothin
 		return(fcm)
 	}
 
-	# convert to TsparseMatrix if necessary
 	if (is_quanteda || is_sparseMatrix || is_SparseArray) {
-		fcm <- methods::as(fcm, "TsparseMatrix")
+		# Large matrices are not copied if they are already in the right form
+		if (is_SparseArray) fcm <- methods::as(fcm, "TsparseMatrix")
+		fcm <- methods::as(fcm, "generalMatrix")
+		fcm <- methods::as(fcm, if (positive) "CsparseMatrix" else "TsparseMatrix")
 	}else{
 		fcm <- as.matrix(fcm)
 	}
@@ -99,18 +102,20 @@ fcm_pmi <- function(fcm, positive = TRUE, context_smoothing = 1, target_smoothin
 
 	# PMI(w, c) = log( #(w,c) * col_denom * row_denom / (row_sums[w] * col_sums[c] * total_count) )
 	if (is_quanteda || is_sparseMatrix || is_SparseArray) {
-		numerator <- fcm@x * col_denom * row_denom
-		denominator <- row_sums[fcm@i + 1] * col_sums[fcm@j + 1] * total_count
-		fcm@x <- log(pmax(numerator, .Machine$double.eps), base) - log(pmax(denominator, .Machine$double.eps), base)
-
-		if (shift != 0) {
-			fcm@x <- fcm@x + shift
-		}
-
 		if (positive) {
-			fcm@x <- pmax(fcm@x, 0)
-			fcm <- Matrix::drop0(fcm)
+			# in C++, to avoid temporary copies of the values
+			ppmi <- ppmi_cpp(fcm@i, fcm@p, fcm@x, row_sums, col_sums,
+				col_denom * row_denom, total_count, shift, base)
+			fcm <- methods::new("dgCMatrix", i = ppmi$i, p = ppmi$p, x = ppmi$x,
+				Dim = dim(fcm), Dimnames = dimnames(fcm))
 		}else{
+			numerator <- fcm@x * col_denom * row_denom
+			denominator <- row_sums[fcm@i + 1] * col_sums[fcm@j + 1] * total_count
+			fcm@x <- log(pmax(numerator, .Machine$double.eps), base) - log(pmax(denominator, .Machine$double.eps), base)
+
+			if (shift != 0) {
+				fcm@x <- fcm@x + shift
+			}
 			warning("`positive = FALSE` sets all fcm zeros to -Inf. Coercing to dense matrix.")
 			nz_indices <- (fcm@j * nrow(fcm)) + (fcm@i + 1)
 			fcm <- as.matrix(fcm)

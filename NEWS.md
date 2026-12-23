@@ -8,7 +8,9 @@ experimental and have no tests.
 ## New
 
 * `fcm_subsample()` down-weights frequent words without randomness. With linear
-  distance weights, this gives the SVD-wPPMI method of Hellrich et al. (2019).
+  distance weights, this gives the SVD-wPPMI method of Hellrich et al. (2019). Rows
+  and columns can be different things, such as communities and authors.
+* `fcm_pmi()` needs much less memory for large sparse matrices.
 * `count_types()` counts how often each word occurs.
 * `context_spec()` has a `vocab` argument that sets the exact vocabulary, so that
   matrices from different corpora line up and can be added.

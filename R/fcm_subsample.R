@@ -6,14 +6,18 @@
 #' Together with linear distance weights in [fcm()], this is the "SVD-wPPMI"
 #' method of Hellrich et al. (2019).
 #'
-#' @param fcm a [Quanteda fcm][quanteda::fcm], sparse matrix or matrix, with row
-#'	and column names
-#' @param freqs named numeric vector. How often each word occurs in the corpus that
-#'	`fcm` was made from. See [count_types()].
+#' @param fcm a [Quanteda fcm][quanteda::fcm], sparse matrix or matrix, with names
+#'	for each dimension that is down-weighted
+#' @param freqs named numeric vector. How often each word (row) occurs in the corpus
+#'	that `fcm` was made from. See [count_types()]. `NULL` leaves the rows as they are.
+#' @param context_freqs the same for the contexts (columns). The default is right when
+#'	rows and columns are both words. If the columns are something else, such as
+#'	documents or authors, give their frequencies, or `NULL` to leave them as they are.
 #' @param threshold numeric. Words with a relative frequency above `threshold` are
 #'	down-weighted by `sqrt(threshold / relative frequency)`.
 #' @param total numeric. Corpus size for computing relative frequencies. The default
-#'	is the total frequency of the words in `fcm`, leaving out other words.
+#'	is the total frequency of the words in `fcm`, leaving out other words. It is
+#'	computed separately for rows and columns.
 #'
 #' @details
 #' The weights depend on the frequencies in the whole corpus. When a corpus is
@@ -33,40 +37,42 @@
 #' ppmi <- fcm_pmi(weighted, context_smoothing = 0.75)
 #' train_svd(ppmi, n_dims = 2)$word_embeddings
 #' @export
-fcm_subsample <- function(fcm, freqs, threshold = 1e-4, total = NULL) {
+fcm_subsample <- function(fcm, freqs, threshold = 1e-4, total = NULL, context_freqs = freqs) {
 	stopifnot(
 		"`fcm` must be a Quanteda fcm, sparseMatrix, or matrix" = inherits(fcm, "sparseMatrix") || is.matrix(fcm),
-		"`fcm` must have row and column names" = !is.null(rownames(fcm)) && !is.null(colnames(fcm)),
-		"`freqs` must be a named numeric vector without missing values" = is.numeric(freqs) && !is.null(names(freqs)) && !anyNA(freqs),
-		"`freqs` must have unique names" = !anyDuplicated(names(freqs)),
 		"`threshold` must be a positive number" = is.numeric(threshold) && length(threshold) == 1 && threshold > 0
 	)
 
-	# a word may be missing from `freqs` only if it never co-occurs with anything
-	lookup <- function(words, sums) {
-		out <- unname(freqs[match(words, names(freqs))])
-		out[is.na(out)] <- 0
-		bad <- out <= 0 & sums != 0
+	keep_weights <- function(words, freqs, sums) {
+		if (is.null(freqs)) return(NULL)
+		stopifnot(
+			"`fcm` must have row and column names" = !is.null(words),
+			"`freqs` must be a named numeric vector without missing values" = is.numeric(freqs) && !is.null(names(freqs)) && !anyNA(freqs),
+			"`freqs` must have unique names" = !anyDuplicated(names(freqs))
+		)
+		f <- unname(freqs[match(words, names(freqs))])
+		f[is.na(f)] <- 0
+		# a word may be missing from `freqs` only if it never co-occurs with anything
+		bad <- f <= 0 & sums != 0
 		if (any(bad)) {
 			stop(sum(bad), " word(s) in `fcm` have no frequency in `freqs`, e.g. \"", words[bad][1], "\"")
 		}
-		out
+		if (is.null(total)) total <- sum(f)
+		ifelse(f > threshold * total, sqrt(threshold * total / f), 1)
 	}
-	row_freqs <- lookup(rownames(fcm), Matrix::rowSums(fcm))
-	col_freqs <- lookup(colnames(fcm), Matrix::colSums(fcm))
+	row_weights <- keep_weights(rownames(fcm), freqs, Matrix::rowSums(fcm))
+	col_weights <- keep_weights(colnames(fcm), context_freqs, Matrix::colSums(fcm))
 
-	if (is.null(total)) {
-		total <- sum(freqs[names(freqs) %in% c(rownames(fcm), colnames(fcm))])
+	if (is.matrix(fcm)) {
+		if (!is.null(row_weights)) fcm <- fcm * row_weights
+		if (!is.null(col_weights)) fcm <- sweep(fcm, 2, col_weights, `*`)
+		return(fcm)
 	}
-	keep_weight <- function(f) ifelse(f > threshold * total, sqrt(threshold * total / f), 1)
-	row_weights <- keep_weight(row_freqs)
-	col_weights <- keep_weight(col_freqs)
-
-	if (is.matrix(fcm)) return(fcm * outer(row_weights, col_weights))
 	if (!quanteda::is.fcm(fcm)) {
 		fcm <- methods::as(methods::as(fcm, "generalMatrix"), "CsparseMatrix")
 	}
+	if (!is.null(row_weights)) fcm@x <- fcm@x * row_weights[fcm@i + 1L]
 	# column-compressed storage: the column of each entry follows from the pointers
-	fcm@x <- fcm@x * row_weights[fcm@i + 1L] * rep(col_weights, diff(fcm@p))
+	if (!is.null(col_weights)) fcm@x <- fcm@x * rep.int(col_weights, diff(fcm@p))
 	fcm
 }

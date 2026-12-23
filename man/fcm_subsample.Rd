@@ -4,20 +4,31 @@
 \alias{fcm_subsample}
 \title{Down-weight frequent words in a feature co-occurrence matrix}
 \usage{
-fcm_subsample(fcm, freqs, threshold = 1e-04, total = NULL)
+fcm_subsample(
+  fcm,
+  freqs,
+  threshold = 1e-04,
+  total = NULL,
+  context_freqs = freqs
+)
 }
 \arguments{
-\item{fcm}{a \link[quanteda:fcm]{Quanteda fcm}, sparse matrix or matrix, with row
-and column names}
+\item{fcm}{a \link[quanteda:fcm]{Quanteda fcm}, sparse matrix or matrix, with names
+for each dimension that is down-weighted}
 
-\item{freqs}{named numeric vector. How often each word occurs in the corpus that
-\code{fcm} was made from. See \code{\link[=count_types]{count_types()}}.}
+\item{freqs}{named numeric vector. How often each word (row) occurs in the corpus
+that \code{fcm} was made from. See \code{\link[=count_types]{count_types()}}. \code{NULL} leaves the rows as they are.}
 
 \item{threshold}{numeric. Words with a relative frequency above \code{threshold} are
 down-weighted by \verb{sqrt(threshold / relative frequency)}.}
 
 \item{total}{numeric. Corpus size for computing relative frequencies. The default
-is the total frequency of the words in \code{fcm}, leaving out other words.}
+is the total frequency of the words in \code{fcm}, leaving out other words. It is
+computed separately for rows and columns.}
+
+\item{context_freqs}{the same for the contexts (columns). The default is right when
+rows and columns are both words. If the columns are something else, such as
+documents or authors, give their frequencies, or \code{NULL} to leave them as they are.}
 }
 \value{
 An object of the same kind as \code{fcm}.

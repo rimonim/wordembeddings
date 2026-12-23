@@ -130,3 +130,49 @@ test_that("weighted PPMI-SVD matches the formulas", {
   expect_equal(similarity(train_svd(result, n_dims = 4, eig = 0.5)$word_embeddings),
                similarity(s$u %*% diag(sqrt(s$d[1:4]))), ignore_attr = TRUE, tolerance = 1e-6)
 })
+
+# Rows and columns can be different things, e.g. communities and their authors
+rect <- matrix(rpois(30 * 200, 0.4), 30, 200,
+               dimnames = list(paste0("community", 1:30), paste0("author", 1:200)))
+
+test_that("PPMI and SVD work on a rectangular matrix without column names", {
+  context <- colSums(rect)^0.75
+  ppmi <- pmax(log(rect * sum(context) / outer(rowSums(rect), context)), 0)
+  sparse <- methods::as(rect, "CsparseMatrix")
+  colnames(sparse) <- NULL
+  result <- fcm_pmi(sparse, context_smoothing = 0.75, base = exp(1))
+  expect_equal(as.matrix(result), ppmi, ignore_attr = TRUE)
+  expect_true(all(result@x > 0))
+  expect_true(methods::validObject(result))
+
+  s <- svd(ppmi, 5)
+  vectors <- train_svd(result, n_dims = 5, eig = 0.5)$word_embeddings
+  expect_equal(rownames(vectors), rownames(rect))
+  expect_equal(tcrossprod(vectors), tcrossprod(s$u %*% diag(sqrt(s$d[1:5]))),
+               ignore_attr = TRUE, tolerance = 1e-6)
+})
+
+test_that("fcm_subsample treats rows and columns separately", {
+  row_freqs <- rowSums(rect)
+  col_freqs <- colSums(rect)
+  keep <- function(f) pmin(1, sqrt(0.02 * sum(f) / f))
+  sparse <- methods::as(rect, "CsparseMatrix")
+  both <- rect * outer(keep(row_freqs), keep(col_freqs))
+  expect_equal(as.matrix(fcm_subsample(sparse, row_freqs, 0.02, context_freqs = col_freqs)), both)
+  expect_equal(fcm_subsample(rect, row_freqs, 0.02, context_freqs = col_freqs), both)
+
+  colnames(sparse) <- NULL
+  rows <- fcm_subsample(sparse, row_freqs, 0.02, context_freqs = NULL)
+  expect_equal(as.matrix(rows), rect * keep(row_freqs), ignore_attr = TRUE)
+})
+
+test_that("sparse and dense PPMI agree, also with shift and stored symmetry", {
+  m <- matrix(rpois(400, 1), 20, 20)
+  m <- m + t(m)
+  dense <- fcm_pmi(m, shift = -0.5, context_smoothing = 0.75, target_smoothing = 0.9)
+  sparse <- methods::as(m, "CsparseMatrix")
+  for (x in list(sparse, Matrix::forceSymmetric(sparse), methods::as(sparse, "TsparseMatrix"))) {
+    result <- fcm_pmi(x, shift = -0.5, context_smoothing = 0.75, target_smoothing = 0.9)
+    expect_equal(as.matrix(result), dense, ignore_attr = TRUE)
+  }
+})

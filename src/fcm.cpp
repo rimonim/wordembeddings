@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <cmath>
+#include <limits>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -321,4 +322,42 @@ NumericVector count_types_cpp(List tokens_list, int n_types) {
         }
     }
     return freqs;
+}
+
+// Positive PMI of a column-compressed matrix, dropping entries that are not above zero
+// [[Rcpp::export]]
+List ppmi_cpp(IntegerVector i, IntegerVector p, NumericVector x,
+              NumericVector row_sums, NumericVector col_sums,
+              double scale, double total, double shift, double base) {
+    const double eps = std::numeric_limits<double>::epsilon();
+    const double log_base = std::log(base);
+    const int n_cols = p.size() - 1;
+    auto pmi = [&](int k, int col) {
+        double numerator = std::max(x[k] * scale, eps);
+        double denominator = std::max(row_sums[i[k]] * col_sums[col] * total, eps);
+        return (std::log(numerator) - std::log(denominator)) / log_base + shift;
+    };
+
+    // First pass counts the entries to keep, so that the output is allocated once
+    IntegerVector p_out(n_cols + 1);
+    for (int col = 0; col < n_cols; ++col) {
+        int kept = 0;
+        for (int k = p[col]; k < p[col + 1]; ++k) if (pmi(k, col) > 0) ++kept;
+        p_out[col + 1] = p_out[col] + kept;
+        if (col % 100000 == 0) Rcpp::checkUserInterrupt();
+    }
+    IntegerVector i_out(Rcpp::no_init(p_out[n_cols]));
+    NumericVector x_out(Rcpp::no_init(p_out[n_cols]));
+    int out = 0;
+    for (int col = 0; col < n_cols; ++col) {
+        for (int k = p[col]; k < p[col + 1]; ++k) {
+            double value = pmi(k, col);
+            if (value > 0) {
+                i_out[out] = i[k];
+                x_out[out++] = value;
+            }
+        }
+        if (col % 100000 == 0) Rcpp::checkUserInterrupt();
+    }
+    return List::create(Named("i") = i_out, Named("p") = p_out, Named("x") = x_out);
 }
