@@ -15,15 +15,18 @@
 #'	`context_embeddings` is a matrix or array.
 #' @param context_embeddings either a matrix or array with the same number of
 #'	rows as `fcm`, or a function that takes an FCM and outputs such a matrix or
-#'	array.
+#'	array. The default uses SVD on the sum of the stacked matrices.
 #' @param ... additional parameters to be passed to `context_embeddings` function
 #' @param dynamic logical. `TRUE` (the default) produces a `dynamic_embeddings`
 #'	object from which word embeddings can be computed dynamically as needed.
 #' `FALSE` computes all word embeddings upfront.
 #' @param control a list of control parameters created by `dynamic_embeddings_control()`
+#'
+#' @return A [dynamic_embeddings] model, which is a kind of [embedding_model]
 
 #' @export
-train_mlm <- function(fcm, fcm_weight = NULL, n_dims = 100, context_embeddings = train_svd_context, ..., dynamic = TRUE, control = dynamic_embeddings_control()) {
+train_mlm <- function(fcm, fcm_weight = NULL, n_dims = 100, context_embeddings = function(fcm, ...) train_svd_context(fcm_reduce(fcm), ...), ..., dynamic = TRUE, control = dynamic_embeddings_control()) {
+	control <- dynamic_embeddings_control(control, train_method = "mlm")
 	if (is.function(context_embeddings)) {
 		cat("Training context embeddings...", sep = "\n")
 		context_embeddings <- context_embeddings(fcm, n_dims = n_dims, ...)
@@ -34,7 +37,14 @@ train_mlm <- function(fcm, fcm_weight = NULL, n_dims = 100, context_embeddings =
 	}else{
 		word_embeddings <- NULL
 	}
-	dynamic_embeddings(fcm = fcm, context_embeddings = context_embeddings, word_embeddings = word_embeddings, dynamic_embeddings_control(control, train_method = "mlm"))
+	dynamic_embeddings(
+		fcm = fcm, fcm_weight = fcm_weight, context_embeddings = context_embeddings,
+		word_embeddings = word_embeddings, control = control,
+		training = training_record("mlm", fcm = fcm, settings = list(
+			n_dims = ncol(context_embeddings), weighted = !is.null(fcm_weight),
+			drop_zeros = control$drop_zeros, mlm_engine = control$mlm_engine
+		))
+	)
 }
 
 #' @rdname fit_word_embeddings
@@ -42,7 +52,7 @@ train_mlm <- function(fcm, fcm_weight = NULL, n_dims = 100, context_embeddings =
 fit_word_embeddings_mlm <- function(fcm, fcm_weight = NULL, context_embeddings, control = dynamic_embeddings_control()) {
 	stopifnot(
 		"Unsupported fcm type: must be Quanteda fcm, sparseMatrix, matrix, 2D/3D array, or 2D/3D SparseArray" = (inherits(fcm, "sparseMatrix") || inherits(fcm, "fcm") || inherits(fcm, "SparseArray") || is.array(fcm)) && (length(dim(fcm)) %in% c(2,3)),
-		"fcm cols and context_embeddings rows must match" = ncol(fcm) == nrow(context_embeddings) && (is.null(rownames(context_embeddings)) || is.null(colnames(fcm)) || all(colnames(context_embeddings) == rownames(fcm))),
+		"fcm cols and context_embeddings rows must match" = ncol(fcm) == nrow(context_embeddings) && (is.null(rownames(context_embeddings)) || is.null(colnames(fcm)) || all(rownames(context_embeddings) == colnames(fcm))),
 		"fcm_weight must have the same dimensions as fcm" = is.null(fcm_weight) || all(dim(fcm) == dim(fcm_weight)),
 		"fcm must be 3D for mlm fitting. Please use lm instead." = length(dim(fcm)) == 3
 	)
@@ -70,6 +80,7 @@ fit_word_embeddings_mlm <- function(fcm, fcm_weight = NULL, context_embeddings, 
 
 	# fit models
 	clust <- parallel::makeForkCluster()
+	on.exit(parallel::stopCluster(clust), add = TRUE)
 	if (is.null(fcm_weight)) {
 		word_embeddings <- lapply(seq_len(nrow(fcm)), function(r) {
 			if (nrow(fcm) >= 500 && r %% 50 == 0) utils::setTxtProgressBar(pb, r)
@@ -138,11 +149,13 @@ fit_word_embeddings_mlm <- function(fcm, fcm_weight = NULL, context_embeddings, 
 			}
 		})
 	}
-	out <- array(dim = c(ncol(fcm), ncol(context_embeddings), dim(fcm)[3]))
+	out <- array(
+		dim = c(nrow(fcm), ncol(context_embeddings), dim(fcm)[3]),
+		dimnames = list(rownames(fcm), colnames(context_embeddings), dimnames(fcm)[[3]])
+	)
 	for (id in seq_along(word_embeddings)) {
-		out[id,,] <- word_embeddings[[id]]
+		# each element has one row per community and one column per dimension
+		out[id,,] <- t(word_embeddings[[id]])
 	}
-	# out <- do.call(S4Arrays::abind, c(word_embeddings, along = 3))
-	rownames(out) <- rownames(fcm)
 	out
 }

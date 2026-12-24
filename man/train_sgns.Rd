@@ -83,6 +83,9 @@ large windows at some cost to quality.}
 \item{regularization}{numeric. L2 regularization parameter (lambda). Default is 0
 (no regularization). Values around 1e-5 to 1e-4 are typical.}
 }
+\value{
+An \link{embedding_model}. If \code{x} is a 3D FCM, it has one layer for each matrix.
+}
 \description{
 Train word and/or context embeddings using the Skip-Gram with Negative
 Sampling (SGNS) algorithm (Mikolov et al., 2013). Supports both streaming from

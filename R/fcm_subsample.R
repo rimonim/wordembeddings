@@ -60,6 +60,7 @@ fcm_subsample <- function(fcm, freqs, threshold = 1e-4, total = NULL, context_fr
 		if (is.null(total)) total <- sum(f)
 		ifelse(f > threshold * total, sqrt(threshold * total / f), 1)
 	}
+	input <- fcm
 	row_weights <- keep_weights(rownames(fcm), freqs, Matrix::rowSums(fcm))
 	col_weights <- keep_weights(colnames(fcm), context_freqs, Matrix::colSums(fcm))
 
@@ -74,5 +75,6 @@ fcm_subsample <- function(fcm, freqs, threshold = 1e-4, total = NULL, context_fr
 	if (!is.null(row_weights)) fcm@x <- fcm@x * row_weights[fcm@i + 1L]
 	# column-compressed storage: the column of each entry follows from the pointers
 	if (!is.null(col_weights)) fcm@x <- fcm@x * rep.int(col_weights, diff(fcm@p))
-	fcm
+	add_fcm_step(fcm, input, "fcm_subsample", threshold = threshold, total = total,
+		rows = !is.null(row_weights), columns = !is.null(col_weights))
 }

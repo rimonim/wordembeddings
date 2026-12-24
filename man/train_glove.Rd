@@ -77,7 +77,8 @@ Default is \code{TRUE}.}
 \item{threads}{integer. Number of threads. Default uses all available cores.}
 }
 \value{
-A list containing:
+An \link{embedding_model}. If \code{fcm} is 3D, it has one layer for each matrix. It
+contains:
 \describe{
 \item{word_embeddings}{Matrix of word embeddings (nrow(fcm) x n_dims),
 if requested.}

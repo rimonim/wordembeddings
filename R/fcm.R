@@ -168,5 +168,7 @@ fcm <- function(x,
     
     fcm <- quanteda::as.fcm(mat)
     fcm@meta$object$count <- "weighted"
-    fcm
+    # Only what was used here. The rest of `context` is for train_sgns().
+    context[c("subsample", "context_smoothing", "target_smoothing", "clean_distance")] <- NULL
+    set_fcm_record(fcm, list(context = context, preprocessing = list()))
 }

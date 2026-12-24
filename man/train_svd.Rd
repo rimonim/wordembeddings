@@ -37,8 +37,19 @@ embeddings. \code{"all"} includes both word and context embeddings.}
 
 \item{opts}{control parameters passed to \code{\link[RSpectra:svds]{RSpectra::svds()}}.}
 }
+\value{
+\code{train_svd()} returns an \link{embedding_model}, with one layer for each matrix if
+\code{fcm} is 3D. It includes \code{singular_values}, which have not been applied to the
+embeddings beyond \code{eig}. \code{train_svd_context()} returns a matrix or 3D array.
+}
 \description{
 \code{train_svd(fcm)} decomposes the input \code{fcm} to produce word and/or context
 embeddings. \code{train_svd_context(fcm)} is equivalent to
 \code{train_svd(fcm, output = "context_embeddings")$context_embeddings}.
+}
+\details{
+If \code{fcm} is a 3D array or SparseArray, it is taken as a stack of feature
+co-occurrence matrices, and a separate layer is trained for each. The dimensions
+of these layers do not correspond to each other until they are aligned (see
+\link{embedplyr-methods}).
 }

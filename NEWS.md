@@ -1,3 +1,34 @@
+# wordembeddings 0.3.0
+
+All `train_` functions now return the same kind of object, an `embedding_model`. It is
+still a list, so `$word_embeddings` works as before. A model can have several layers,
+such as time periods, and it records how it was trained. See `?embedding_model`.
+
+## New
+
+* `stack_embeddings()` combines separately trained models, from a list or from files, in
+  one model whose embeddings are a 3D array: word x dimension x layer.
+* Models can be used directly in embedplyr's `emb()`, `get_sims()`, `find_nearest()`,
+  `sim_matrix()`, `normalize_rows()`, `align_embeddings()`, `total_dist()`, `average_sim()`
+  and `as.embeddings()`. This requires embedplyr 0.4.0. See `?"embedplyr-methods"`.
+* `fcm()` and the `fcm_` functions record their settings in the matrix, from where they
+  are passed on to the model.
+* `train_svd()` accepts a 3D stack of co-occurrence matrices, like `train_sgns()` and
+  `train_glove()`, and returns the singular values.
+
+## Changed
+
+* `dynamic_embeddings` is now a kind of `embedding_model`. Its `predict()` method is
+  replaced by `embedplyr::emb()`, and its argument `train_method` by `training`.
+* `fcm_pmi()` and `fcm_smooth()` return a quanteda `fcm` if they are given one.
+
+## Fixed
+
+* `train_mlm()` mixed up communities and dimensions in its 3D output, so the vectors
+  it returned were wrong. It also failed with the default `context_embeddings`.
+* `train_lm()` failed for 3D input.
+* `train_lm()` and `train_mlm()` ignored `fcm_weight` if `dynamic = TRUE`.
+
 # wordembeddings 0.2.0
 
 This version makes the path from tokens to PPMI-SVD embeddings ready for use:

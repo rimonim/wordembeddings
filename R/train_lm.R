@@ -21,6 +21,8 @@
 #' `FALSE` computes all word embeddings upfront.
 #' @param control a list of control parameters created by `dynamic_embeddings_control()`
 #'
+#' @return A [dynamic_embeddings] model, which is a kind of [embedding_model]
+#'
 #' @details
 #' For GloVe-V (Vallebueno et al., 2024), `fcm` should be a matrix of log
 #' co-occurrence counts with pretrained word and context biases subtracted out,
@@ -32,6 +34,7 @@
 
 #' @export
 train_lm <- function(fcm, fcm_weight = NULL, n_dims = 100, context_embeddings = train_svd_context, ..., dynamic = TRUE, control = dynamic_embeddings_control()) {
+	control <- dynamic_embeddings_control(control, train_method = "lm")
 	if (is.function(context_embeddings)) {
 		cat("Training context embeddings...", sep = "\n")
 		context_embeddings <- context_embeddings(fcm, n_dims = n_dims, ...)
@@ -42,7 +45,14 @@ train_lm <- function(fcm, fcm_weight = NULL, n_dims = 100, context_embeddings = 
 	}else{
 		word_embeddings <- NULL
 	}
-	dynamic_embeddings(fcm = fcm, context_embeddings = context_embeddings, word_embeddings = word_embeddings, control = dynamic_embeddings_control(control, train_method = "lm"))
+	dynamic_embeddings(
+		fcm = fcm, fcm_weight = fcm_weight, context_embeddings = context_embeddings,
+		word_embeddings = word_embeddings, control = control,
+		training = training_record("lm", fcm = fcm, settings = list(
+			n_dims = ncol(context_embeddings), weighted = !is.null(fcm_weight),
+			drop_zeros = control$drop_zeros, mlm_engine = control$mlm_engine
+		))
+	)
 }
 
 
@@ -56,6 +66,20 @@ fit_word_embeddings_lm <- function(fcm, fcm_weight = NULL, context_embeddings, c
 		"fcm_weight must have the same dimensions as fcm" = is.null(fcm_weight) || all(dim(fcm) == dim(fcm_weight))
 	)
 	control <- dynamic_embeddings_control(control, train_method = "lm")
+	if (length(dim(fcm)) == 3) {
+		return(stack_embeddings(
+			as.list(seq_len(dim(fcm)[3])),
+			function(k) {
+				fit_word_embeddings_lm(
+					fcm = as.matrix(fcm_layer(fcm, k)),
+					fcm_weight = if (!is.null(fcm_weight)) as.matrix(fcm_layer(fcm_weight, k)),
+					context_embeddings = if (length(dim(context_embeddings)) == 3) context_embeddings[, , k] else context_embeddings,
+					control = control
+				)
+			},
+			layers = dimnames(fcm)[[3]]
+		)$word_embeddings)
+	}
 	if (nrow(fcm) >= 500) {
 		pb <- utils::txtProgressBar(0, nrow(fcm), style = 3)
 		on.exit(close(pb), add = TRUE)

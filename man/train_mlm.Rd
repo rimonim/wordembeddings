@@ -8,7 +8,7 @@ train_mlm(
   fcm,
   fcm_weight = NULL,
   n_dims = 100,
-  context_embeddings = train_svd_context,
+  context_embeddings = function(fcm, ...) train_svd_context(fcm_reduce(fcm), ...),
   ...,
   dynamic = TRUE,
   control = dynamic_embeddings_control()
@@ -25,7 +25,7 @@ as \code{fcm}, giving weights for the regression.}
 
 \item{context_embeddings}{either a matrix or array with the same number of
 rows as \code{fcm}, or a function that takes an FCM and outputs such a matrix or
-array.}
+array. The default uses SVD on the sum of the stacked matrices.}
 
 \item{...}{additional parameters to be passed to \code{context_embeddings} function}
 
@@ -34,6 +34,9 @@ object from which word embeddings can be computed dynamically as needed.
 \code{FALSE} computes all word embeddings upfront.}
 
 \item{control}{a list of control parameters created by \code{dynamic_embeddings_control()}}
+}
+\value{
+A \link{dynamic_embeddings} model, which is a kind of \link{embedding_model}
 }
 \description{
 This training paradigm follows the same principle as \code{train_lm()}, but

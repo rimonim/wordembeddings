@@ -46,6 +46,7 @@
 #' @export
 fcm_pmi <- function(fcm, positive = TRUE, context_smoothing = 1, target_smoothing = 1, 
                     shift = 0, base = 2, prob = NULL) {
+	input <- fcm
 	if( is_quanteda <- inherits(fcm, "fcm") ) {
 		fcm_meta <- fcm@meta
 	}
@@ -144,13 +145,14 @@ fcm_pmi <- function(fcm, positive = TRUE, context_smoothing = 1, target_smoothin
 		fcm@meta <- fcm_meta
 		fcm@meta$object$count <- "weighted"
 	}
-	if (is_sparseMatrix && positive) {
+	if (is_sparseMatrix && !is_quanteda && positive) {
 		fcm <- as(fcm, "CsparseMatrix")
 	}
 	if (is_SparseArray && positive) {
 		fcm <- as(fcm, "SparseArray")
 	}
-	fcm
+	add_fcm_step(fcm, input, "fcm_pmi", positive = positive, context_smoothing = context_smoothing,
+		target_smoothing = target_smoothing, shift = shift, base = base)
 }
 
 #' @rdname fcm_transformations
@@ -171,6 +173,7 @@ fcm_pmi <- function(fcm, positive = TRUE, context_smoothing = 1, target_smoothin
 #'
 #' @export
 fcm_smooth <- function(fcm, method = "goodturing", crit = 1.96, smoothing = 1, estimate_zeros = TRUE) {
+	input <- fcm
 	if( is_quanteda <- inherits(fcm, "fcm") ) {
 		fcm_meta <- fcm@meta
 	}
@@ -281,18 +284,20 @@ fcm_smooth <- function(fcm, method = "goodturing", crit = 1.96, smoothing = 1, e
 		fcm@meta <- fcm_meta
 		fcm@meta$object$count <- "weighted"
 	}
-	if (is_sparseMatrix && !estimate_zeros) {
+	if (is_sparseMatrix && !is_quanteda && !estimate_zeros) {
 		fcm <- as(fcm, "CsparseMatrix")
 	}
 	if (is_SparseArray && !estimate_zeros) {
 		fcm <- as(fcm, "SparseArray")
 	}
-	fcm
+	add_fcm_step(fcm, input, "fcm_smooth", method = method, smoothing = if (method == "laplace") smoothing,
+		estimate_zeros = estimate_zeros)
 }
 
 #' @rdname fcm_transformations
 #' @export
 fcm_positive <- function(fcm) {
+	input <- fcm
 	if (inherits(fcm, "Matrix") || quanteda::is.fcm(fcm)) {
 		if (any(fcm@x <= 0)) {
 			fcm@x[fcm@x <= 0] <- 0
@@ -310,12 +315,13 @@ fcm_positive <- function(fcm) {
 	}else{
 		fcm[fcm < 0] <- 0
 	}
-	fcm
+	add_fcm_step(fcm, input, "fcm_positive")
 }
 
 #' @rdname fcm_transformations
 #' @export
 fcm_log <- function(fcm, positive = TRUE, base = 2) {
+	input <- fcm
 	if (!positive) {
 		if (length(dim(fcm)) == 2) {
 			fcm <- as.matrix(fcm)
@@ -344,5 +350,5 @@ fcm_log <- function(fcm, positive = TRUE, base = 2) {
 		fcm[fcm < 1] <- 1
 		fcm <- log(fcm, base = base)
 	}
-	fcm
+	add_fcm_step(fcm, input, "fcm_log", base = base)
 }

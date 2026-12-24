@@ -22,6 +22,8 @@
 #'   (no regularization). Values around 1e-5 to 1e-4 are typical.
 #' @param ... Additional arguments passed to methods.
 #'
+#' @return An [embedding_model]. If `x` is a 3D FCM, it has one layer for each matrix.
+#'
 #' @references
 #' Mikolov, T., Sutskever, I., Chen, K., Corrado, G. S., & Dean, J. (2013). 
 #' Distributed Representations of Words and Phrases and their Compositionality. 
@@ -199,7 +201,13 @@ train_sgns.tokens <- function(
   rownames(result$word_embeddings) <- vocab_words
   rownames(result$context_embeddings) <- vocab_words
   
-  result
+  new_embedding_model(
+    result$word_embeddings, result$context_embeddings,
+    training = training_record("sgns", context = context, preprocessing = list(), settings = list(
+      n_dims = n_dims, neg = neg, lr = lr, epochs = epochs, init = init, seed = seed,
+      threads = threads, samples = samples, regularization = regularization
+    ))
+  )
 }
 
 #' @rdname train_sgns
@@ -262,11 +270,17 @@ train_sgns.fcm <- function(
   epochs <- as.integer(epochs)
   threads <- as.integer(threads)
 
+  training <- training_record("sgns", fcm = fcm, settings = list(
+    n_dims = n_dims, neg = neg, lr = lr, epochs = epochs, init = init, seed = seed,
+    threads = threads, regularization = regularization
+  ))
+
   # Handle 3D arrays
   if (length(dim(fcm)) == 3) {
-    return(.train_sgns_3d(
+    result <- .train_sgns_3d(
       fcm, n_dims, neg, lr, epochs, init, seed, verbose, threads, regularization
-    ))
+    )
+    return(new_embedding_model(result$word_embeddings, result$context_embeddings, training = training))
   }
 
   # Convert to sparse matrix format for consistent handling
@@ -308,7 +322,7 @@ train_sgns.fcm <- function(
   rownames(result$word_embeddings) <- vocab
   rownames(result$context_embeddings) <- vocab
   
-  result
+  new_embedding_model(result$word_embeddings, result$context_embeddings, training = training)
 }
 
 #' @keywords internal

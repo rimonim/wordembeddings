@@ -43,7 +43,8 @@
 #' @param verbose logical. Print progress information.
 #' @param threads integer. Number of threads. Default uses all available cores.
 #'
-#' @return A list containing:
+#' @return An [embedding_model]. If `fcm` is 3D, it has one layer for each matrix. It
+#'   contains:
 #'   \describe{
 #'     \item{word_embeddings}{Matrix of word embeddings (nrow(fcm) x n_dims),
 #'       if requested.}
@@ -124,13 +125,20 @@ train_glove <- function(
 	include_word_embeddings <- output %in% c("word_embeddings", "all")
 	include_context_embeddings <- output %in% c("context_embeddings", "all")
 	
+	training <- training_record("glove", fcm = fcm, settings = list(
+		n_dims = n_dims, x_max = x_max, alpha = alpha, lr = lr, epochs = epochs,
+		weight_fn = weight_fn, fix_bias = fix_bias, init = init, shuffle = shuffle,
+		regularization = regularization, seed = seed, threads = threads
+	))
+
 	# Handle 3D arrays
 	if (length(dim(fcm)) == 3) {
-		return(.train_glove_3d(
+		result <- .train_glove_3d(
 			fcm, n_dims, x_max, alpha, lr, epochs, weight_fn, fix_bias,
 			include_word_embeddings, include_context_embeddings,
 			init, shuffle, regularization, seed, verbose, threads
-		))
+		)
+		return(glove_model(result, training))
 	}
 	
 	# Convert to sparse triplet format
@@ -201,7 +209,15 @@ train_glove <- function(
 	names(result$bias_i) <- row_vocab
 	names(result$bias_j) <- col_vocab
 	
-	result
+	glove_model(result, training)
+}
+
+glove_model <- function(result, training) {
+	new_embedding_model(
+		result$word_embeddings, result$context_embeddings,
+		bias_i = result$bias_i, bias_j = result$bias_j, cost_history = result$cost_history,
+		training = training
+	)
 }
 
 #' @keywords internal

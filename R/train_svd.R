@@ -16,6 +16,16 @@
 #'	embeddings in the output. `"context_embeddings"` includes only context
 #'	embeddings. `"all"` includes both word and context embeddings.
 #' @param opts control parameters passed to [RSpectra::svds()].
+#'
+#' @details
+#' If `fcm` is a 3D array or SparseArray, it is taken as a stack of feature
+#' co-occurrence matrices, and a separate layer is trained for each. The dimensions
+#' of these layers do not correspond to each other until they are aligned (see
+#' [embedplyr-methods]).
+#'
+#' @return `train_svd()` returns an [embedding_model], with one layer for each matrix if
+#'	`fcm` is 3D. It includes `singular_values`, which have not been applied to the
+#'	embeddings beyond `eig`. `train_svd_context()` returns a matrix or 3D array.
 
 #' @export
 train_svd <- function(
@@ -30,6 +40,24 @@ train_svd <- function(
 	output <- match.arg(output, c("word_embeddings", "context_embeddings", "all"))
 	include_word_embeddings <- output %in% c("word_embeddings", "all")
 	include_context_embeddings <- output %in% c("context_embeddings", "all")
+	if (length(dim(fcm)) == 3) {
+		models <- lapply(seq_len(dim(fcm)[3]), function(k) {
+			tryCatch(
+				train_svd(fcm_layer(fcm, k), n_dims = n_dims, eig = eig, row_weights = row_weights,
+					col_weights = col_weights, output = output, opts = opts),
+				error = function(e) {
+					stop("Layer ", dimnames(fcm)[[3]][k] %||% k, ": ", conditionMessage(e), call. = FALSE)
+				}
+			)
+		})
+		return(stack_embeddings(models, layers = dimnames(fcm)[[3]]))
+	}
+	training <- training_record("svd", fcm = fcm, settings = list(
+		n_dims = n_dims, eig = eig,
+		row_weights = if (!is.null(row_weights)) TRUE, col_weights = if (!is.null(col_weights)) TRUE,
+		opts = if (length(opts) > 0) opts
+	))
+	if (inherits(fcm, "SparseArray")) fcm <- as(fcm, "dgCMatrix")
 	nv <- 0
 	nu <- 0
 	if (include_word_embeddings) nu <- n_dims
@@ -85,7 +113,10 @@ train_svd <- function(
 	}
   if (include_word_embeddings) rownames(word_embeddings) <- rownames(fcm)
 	if (include_context_embeddings) rownames(context_embeddings) <- colnames(fcm)
-	list(word_embeddings = word_embeddings, context_embeddings = context_embeddings)
+	new_embedding_model(
+		word_embeddings, context_embeddings,
+		singular_values = svd$d, training = training
+	)
 }
 
 #' @rdname train_svd

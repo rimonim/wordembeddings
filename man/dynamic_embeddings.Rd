@@ -2,33 +2,36 @@
 % Please edit documentation in R/dynamic_embeddings.R
 \name{dynamic_embeddings}
 \alias{dynamic_embeddings}
-\title{Dynamic Embeddings Class}
+\title{Models that compute embeddings on request}
 \usage{
 dynamic_embeddings(
   fcm = array(),
   context_embeddings = array(),
   word_embeddings = NULL,
   control = dynamic_embeddings_control(),
-  train_method = NULL
+  fcm_weight = NULL,
+  training = list()
 )
 }
 \arguments{
 \item{fcm}{a \link[quanteda:fcm]{Quanteda fcm} or similar 2D matrix-like or 3D
 array-like object}
 
-\item{context_embeddings}{a matrix or array with the same number of rows as \code{fcm}}
+\item{context_embeddings}{a matrix or array with the same number of rows as \code{fcm}
+has columns}
 
-\item{word_embeddings}{a matrix or array with the same number of rows as \code{fcm}}
+\item{word_embeddings}{a matrix or array with the same number of rows as \code{fcm}. If
+\code{NULL}, word embeddings are computed on request.}
 
 \item{control}{a list of control parameters created by \code{dynamic_embeddings_control()}}
 
-\item{train_method}{the method used to train the embeddings}
+\item{fcm_weight}{(optional) weights for the regression, of the same dimensions as \code{fcm}}
+
+\item{training}{a record of how the model was trained. See \link{embedding_model}.}
 }
 \description{
-A dynamic_embeddings object is a list containing embeddings and/or
-a specification of the embedding method. This allows methods such as
-\code{predict()}, which may in some cases compute embeddings dynamically to
-avoid maintaining too bulky a model object. dynamic_embeddings objects are
-generally produced as the output of a \code{train_} function (e.g. \code{train_svd()})
-rather than being constructed directly.
+\code{dynamic_embeddings} is a kind of \link{embedding_model} that contains what is needed to
+compute word embeddings when they are requested, for example with \code{embedplyr::emb()}.
+This avoids maintaining too bulky a model object. These objects are generally
+produced by \code{\link[=train_lm]{train_lm()}} and \code{\link[=train_mlm]{train_mlm()}} rather than being constructed directly.
 }

@@ -36,6 +36,9 @@ object from which word embeddings can be computed dynamically as needed.
 
 \item{control}{a list of control parameters created by \code{dynamic_embeddings_control()}}
 }
+\value{
+A \link{dynamic_embeddings} model, which is a kind of \link{embedding_model}
+}
 \description{
 Given a set of context embeddings and a feature co-occurence matrix (FCM),
 an embedding for a given word can be trained using multiple linear regression
