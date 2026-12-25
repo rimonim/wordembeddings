@@ -5,6 +5,8 @@
 #' tokens and training from pre-computed FCMs, though the latter is generally much slower.
 #'
 #' @param x a quanteda [`tokens`][quanteda::tokens] object or feature co-occurrence matrix (FCM).
+#'   An FCM must have the same words in its rows and columns, in the same order. A 3D array
+#'   or SparseArray is taken as a stack of FCMs, and a separate layer is trained for each.
 #' @param context A [context_spec] object defining the context window configuration
 #'   and vocabulary parameters. Required for `train_sgns.tokens`.
 #' @param n_dims integer. Dimensionality of embeddings.
@@ -21,6 +23,9 @@
 #' @param regularization numeric. L2 regularization parameter (lambda). Default is 0
 #'   (no regularization). Values around 1e-5 to 1e-4 are typical.
 #' @param ... Additional arguments passed to methods.
+#'
+#' @details
+#' **Experimental:** this may still change, or give wrong results in untested cases.
 #'
 #' @return An [embedding_model]. If `x` is a 3D FCM, it has one layer for each matrix.
 #'
@@ -230,6 +235,16 @@ train_sgns.Matrix <- function(
 }
 
 #' @rdname train_sgns
+#' @method train_sgns array
+#' @export
+train_sgns.array <- function(x, ...) train_sgns.fcm(x, ...)
+
+#' @rdname train_sgns
+#' @method train_sgns SparseArray
+#' @export
+train_sgns.SparseArray <- function(x, ...) train_sgns.fcm(x, ...)
+
+#' @rdname train_sgns
 #' @method train_sgns fcm
 #' @export
 train_sgns.fcm <- function(
@@ -254,6 +269,9 @@ train_sgns.fcm <- function(
       (inherits(fcm, "sparseMatrix") || inherits(fcm, "fcm") ||
        inherits(fcm, "SparseArray") || is.array(fcm)) &&
       (length(dim(fcm)) %in% c(2, 3)),
+    "`fcm` must have the same words in its rows and columns" =
+      nrow(fcm) == ncol(fcm) &&
+      (is.null(rownames(fcm)) || is.null(colnames(fcm)) || identical(rownames(fcm), colnames(fcm))),
     "`n_dims` must be a positive integer" = is.numeric(n_dims) && n_dims > 0,
     "`neg` must be a positive integer" = is.numeric(neg) && neg > 0,
     "`lr` must be a positive number" = is.numeric(lr) && lr > 0,
@@ -284,15 +302,7 @@ train_sgns.fcm <- function(
   }
 
   # Convert to sparse matrix format for consistent handling
-  if (inherits(fcm, "fcm")) {
-    fcm_sparse <- methods::as(fcm, "TsparseMatrix")
-  } else if (inherits(fcm, "sparseMatrix")) {
-    fcm_sparse <- methods::as(fcm, "TsparseMatrix")
-  } else if (inherits(fcm, "SparseArray")) {
-    fcm_sparse <- as(fcm, "TsparseMatrix")
-  } else {
-    fcm_sparse <- methods::as(as.matrix(fcm), "TsparseMatrix")
-  }
+  fcm_sparse <- as_triplets(fcm)
 
   # Get vocabulary
   vocab <- rownames(fcm_sparse)
@@ -331,7 +341,7 @@ train_sgns.fcm <- function(
   fcm_ids <- dimnames(fcm)[[3]]
   fcm_list <- lapply(seq_len(dim(fcm)[3]), function(i) {
     train_sgns.fcm(
-      fcm[, , i],
+      fcm_layer(fcm, i),
       n_dims = n_dims,
       neg = neg,
       lr = lr,

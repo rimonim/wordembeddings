@@ -5,6 +5,8 @@
 #' time periods or communities, that share the same words.
 #'
 #' @details
+#' **Experimental:** this may still change, or give wrong results in untested cases.
+#'
 #' A model is a list with these elements:
 #'
 #' * `word_embeddings`: a matrix (word x dimension), or a 3D array (word x dimension x
@@ -43,12 +45,11 @@ new_embedding_model <- function(word_embeddings = NULL, context_embeddings = NUL
 #' @method print embedding_model
 #' @export
 print.embedding_model <- function(x, ...) {
-	on_request <- is.null(x$word_embeddings) && !is.null(x$fcm)
 	w <- x$word_embeddings %||% x$context_embeddings
 	size <- paste0(
-		format(nrow(if (on_request) x$fcm else w), big.mark = ","),
-		if (is.null(x$word_embeddings) && !on_request) " context words" else " words",
-		" x ", ncol(w), " dimensions", if (on_request) ", computed on request"
+		format(nrow(w), big.mark = ","),
+		if (is.null(x$word_embeddings)) " context words" else " words",
+		" x ", ncol(w), " dimensions"
 	)
 	cat("<embedding_model> ", size, "\n", sep = "")
 	layers <- layer_names(x)
@@ -75,9 +76,7 @@ print.embedding_model <- function(x, ...) {
 
 # Layers -----------------------------------------------------------------------
 
-# What determines the layers. A dynamic model can use the same context embeddings for
-# all layers of its FCM.
-layer_source <- function(x) x$word_embeddings %||% x$fcm %||% x$context_embeddings
+layer_source <- function(x) x$word_embeddings %||% x$context_embeddings
 
 n_layers <- function(x) {
 	size <- dim(layer_source(x))
@@ -104,23 +103,11 @@ layer_matrix <- function(w, k) {
 	matrix(w[, , k], nrow(w), ncol(w), dimnames = if (!is.null(dimnames(w))) dimnames(w)[1:2])
 }
 
-# Compute the word embeddings of a dynamic model, if that has not been done yet
-with_word_embeddings <- function(x, words = NULL) {
-	if (!is.null(x$word_embeddings)) return(x)
-	if (!inherits(x, "dynamic_embeddings")) {
+# Stop if the model was trained without word embeddings
+check_word_embeddings <- function(x) {
+	if (is.null(x$word_embeddings)) {
 		stop("The model has no word embeddings. Train it with output = \"word_embeddings\" or \"all\".")
 	}
-	fcm <- x$fcm
-	if (!is.null(words)) {
-		fcm <- if (length(dim(fcm)) == 3) fcm[words, , , drop = FALSE] else fcm[words, , drop = FALSE]
-	}
-	weight <- x$fcm_weight
-	if (!is.null(weight) && !is.null(words)) {
-		rows <- match(words, rownames(x$fcm))
-		weight <- if (length(dim(weight)) == 3) weight[rows, , , drop = FALSE] else weight[rows, , drop = FALSE]
-	}
-	fit <- if (identical(x$training$method, "mlm")) fit_word_embeddings_mlm else fit_word_embeddings_lm
-	x$word_embeddings <- fit(fcm = fcm, fcm_weight = weight, context_embeddings = x$context_embeddings, control = x$control)
 	x
 }
 

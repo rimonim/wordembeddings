@@ -1,7 +1,7 @@
 Package: wordembeddings
 Type: Package
 Title: Create customized word embeddings using a grammar of model (hyper)parameters
-Version: 0.3.0
+Version: 0.2.0.9000
 Authors@R: person("Louis", "Teitelbaum", email = "louist@post.bgu.ac.il", role = c("cre", "aut", "cph"), comment = c(ORCID = "0009-0001-9347-0145"))
 Description: The various algorithms for training word embeddings (e.g. word2vec, 
     GloVe, fastText, PPMI SVD) share common underlying principles, but these 
@@ -10,6 +10,8 @@ Description: The various algorithms for training word embeddings (e.g. word2vec,
     algorithms explicit with a comprehensive grammar of model parameters and 
     hyperparameters. The user can train embeddings using any of the traditional 
     frameworks, or mix and match elements to fit a particular application.
+    The package is in early development: interfaces may change, and some
+    features are experimental.
 License: GPL (>= 3)
 Encoding: UTF-8
 LazyData: true
@@ -19,6 +21,7 @@ Imports:
     stats,
     utils,
     Matrix,
+    S4Arrays,
     SparseArray,
     methods,
     Rcpp,
@@ -26,17 +29,9 @@ Imports:
     RSpectra
 Suggests:
     embedplyr (>= 0.4.0),
-    knitr,
     R.utils,
-    rmarkdown,
     testthat (>= 3.0.0),
     text2vec,
-    JuliaCall,
-    S4Arrays,
-    jglmm,
-    lme4,
-    mgcv,
-    stringr,
     tibble
 Enhances:
     tidytext
@@ -45,6 +40,5 @@ RoxygenNote: 7.3.2
 Config/testthat/edition: 3
 Depends: 
     R (>= 3.6)
-VignetteBuilder: knitr
 LinkingTo: 
     Rcpp

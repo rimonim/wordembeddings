@@ -34,6 +34,8 @@ time period or community, in one \link{embedding_model} with several layers. Its
 \code{word_embeddings} are a 3D array: word x dimension x layer.
 }
 \details{
+\strong{Experimental:} this may still change, or give wrong results in untested cases.
+
 All models must have the same words, though not necessarily in the same order.
 The output follows the order of the first model. To get the same words from
 different corpora, use the \code{vocab} argument of \code{\link[=context_spec]{context_spec()}}.

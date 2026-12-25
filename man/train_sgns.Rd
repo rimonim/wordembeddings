@@ -4,6 +4,8 @@
 \alias{train_sgns}
 \alias{train_sgns.tokens}
 \alias{train_sgns.Matrix}
+\alias{train_sgns.array}
+\alias{train_sgns.SparseArray}
 \alias{train_sgns.fcm}
 \title{Train embeddings with Skip-Gram with Negative Sampling}
 \usage{
@@ -38,6 +40,10 @@ train_sgns(x, ...)
   ...
 )
 
+\method{train_sgns}{array}(x, ...)
+
+\method{train_sgns}{SparseArray}(x, ...)
+
 \method{train_sgns}{fcm}(
   x,
   n_dims = 100,
@@ -53,7 +59,9 @@ train_sgns(x, ...)
 )
 }
 \arguments{
-\item{x}{a quanteda \code{\link[quanteda:tokens]{tokens}} object or feature co-occurrence matrix (FCM).}
+\item{x}{a quanteda \code{\link[quanteda:tokens]{tokens}} object or feature co-occurrence matrix (FCM).
+An FCM must have the same words in its rows and columns, in the same order. A 3D array
+or SparseArray is taken as a stack of FCMs, and a separate layer is trained for each.}
 
 \item{...}{Additional arguments passed to methods.}
 
@@ -90,6 +98,9 @@ An \link{embedding_model}. If \code{x} is a 3D FCM, it has one layer for each ma
 Train word and/or context embeddings using the Skip-Gram with Negative
 Sampling (SGNS) algorithm (Mikolov et al., 2013). Supports both streaming from
 tokens and training from pre-computed FCMs, though the latter is generally much slower.
+}
+\details{
+\strong{Experimental:} this may still change, or give wrong results in untested cases.
 }
 \references{
 Mikolov, T., Sutskever, I., Chen, K., Corrado, G. S., & Dean, J. (2013).

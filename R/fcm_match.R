@@ -21,17 +21,28 @@ fcm_match <- function(fcm, features, ...) {
 fcm_match.default <- function(fcm, features, ...) {
 	stopifnot(
 		"fcm must have row and column names" = !(is.null(rownames(fcm)) | is.null(colnames(fcm))),
-		"fcm must be a matrix or array object" = is.matrix(fcm) | inherits(fcm, c("SparseArray", "Matrix"))
+		"fcm must be a matrix or array object" = is.array(fcm) || inherits(fcm, c("SparseArray", "Matrix"))
 	)
 
 	fcm <- as(fcm, "SVT_SparseArray")
 
-	missing_rownames <- setdiff(features, rownames(fcm))
-	missing_colnames <- setdiff(features, colnames(fcm))
-	fcm <- rbind(fcm, SparseArray::SVT_SparseArray(dim = c(length(missing_rownames), dim(fcm)[-1])))
-	fcm <- cbind(fcm, SparseArray::SVT_SparseArray(dim = c(dim(fcm)[1], length(missing_colnames), dim(fcm)[-c(1:2)])))
+	# Add empty rows, then empty columns, for features that are missing
+	for (side in 1:2) {
+		missing <- setdiff(features, dimnames(fcm)[[side]])
+		if (length(missing) == 0) next
+		size <- dim(fcm)
+		size[side] <- length(missing)
+		names <- dimnames(fcm)
+		names[[side]] <- missing
+		empty <- SparseArray::SVT_SparseArray(dim = size, dimnames = names, type = "double")
+		fcm <- S4Arrays::abind(fcm, empty, along = side)
+	}
 
-	do.call(`[`, c(list(x = fcm, features, features), dimnames(fcm)[-c(1:2)]))
+	if (length(dim(fcm)) == 3) {
+		fcm[features, features, , drop = FALSE]
+	} else {
+		fcm[features, features, drop = FALSE]
+	}
 }
 
 #' @export

@@ -1,8 +1,17 @@
-# wordembeddings 0.3.0
+# wordembeddings (development version)
+
+The package is in early development. The README lists which parts are usable and which
+are experimental.
 
 All `train_` functions now return the same kind of object, an `embedding_model`. It is
 still a list, so `$word_embeddings` works as before. A model can have several layers,
 such as time periods, and it records how it was trained. See `?embedding_model`.
+
+## Moved
+
+* `train_lm()`, `train_mlm()`, `dynamic_embeddings()`, `dynamic_embeddings_control()` and
+  the multilevel vignette are now only in the branch `regression-embeddings`. They are
+  unfinished: for example, `train_mlm()` fails if it is given weights.
 
 ## New
 
@@ -13,21 +22,24 @@ such as time periods, and it records how it was trained. See `?embedding_model`.
   and `as.embeddings()`. This requires embedplyr 0.4.0. See `?"embedplyr-methods"`.
 * `fcm()` and the `fcm_` functions record their settings in the matrix, from where they
   are passed on to the model.
-* `train_svd()` accepts a 3D stack of co-occurrence matrices, like `train_sgns()` and
-  `train_glove()`, and returns the singular values.
+* `train_svd()` accepts a 3D stack of co-occurrence matrices and returns the singular
+  values.
 
 ## Changed
 
-* `dynamic_embeddings` is now a kind of `embedding_model`. Its `predict()` method is
-  replaced by `embedplyr::emb()`, and its argument `train_method` by `training`.
 * `fcm_pmi()` and `fcm_smooth()` return a quanteda `fcm` if they are given one.
+* `train_sgns()` refuses a co-occurrence matrix whose rows and columns are not the same
+  words. Before, the context embeddings were wrong, and R could crash.
 
 ## Fixed
 
-* `train_mlm()` mixed up communities and dimensions in its 3D output, so the vectors
-  it returned were wrong. It also failed with the default `context_embeddings`.
-* `train_lm()` failed for 3D input.
-* `train_lm()` and `train_mlm()` ignored `fcm_weight` if `dynamic = TRUE`.
+* `train_sgns()` accepts plain matrices and 3D stacks, as documented.
+* `train_glove()`, `train_sgns()` and `fcm_smooth()` used only half of the counts in some
+  symmetric matrices: those that the Matrix package stores as one half and, when
+  training, plain matrices.
+* `fcm_smooth()` with Good-Turing smoothing gave too much weight to zeros in plain
+  matrices. For 3D input, it ignored `smoothing`.
+* `fcm_match()` failed.
 
 # wordembeddings 0.2.0
 

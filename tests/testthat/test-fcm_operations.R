@@ -128,3 +128,50 @@ test_that("fcm_pmi handles 3D arrays", {
   expect_equal(dim(res), c(2, 2, 2))
   expect_equal(res[,,1], res[,,2])
 })
+
+test_that("fcm_smooth gives the same for dense, sparse and symmetric matrices", {
+  set.seed(1)
+  m <- matrix(rpois(400, 1), 20, dimnames = list(paste0("w", 1:20), paste0("w", 1:20)))
+  symmetric <- m + t(m)
+  symmetric[1, 2] <- symmetric[2, 1] <- 1
+  half <- Matrix::forceSymmetric(as(symmetric, "CsparseMatrix"))
+  for (method in c("goodturing", "laplace")) {
+    for (zeros in c(TRUE, FALSE)) {
+      smooth <- function(x) as.matrix(fcm_smooth(x, method = method, estimate_zeros = zeros))
+      expect_equal(smooth(as(m, "CsparseMatrix")), smooth(m), ignore_attr = "training")
+      expect_equal(smooth(half), smooth(symmetric), ignore_attr = "training")
+    }
+  }
+})
+
+test_that("Good-Turing divides the number of hapaxes among the zeros", {
+  set.seed(1)
+  m <- matrix(rpois(400, 1), 20)
+  expect_equal(sum(fcm_smooth(m)[m == 0]), sum(m == 1))
+})
+
+test_that("fcm_smooth uses `smoothing` in 3D arrays", {
+  a <- array(c(1, 0, 2, 0, 3, 1, 0, 0), c(2, 2, 2))
+  expect_equal(as.vector(fcm_smooth(a, method = "laplace", smoothing = 0.5)), as.vector(a) + 0.5)
+})
+
+test_that("fcm_match selects, orders and adds features", {
+  m <- matrix(as.numeric(1:9), 3, dimnames = list(c("a", "b", "c"), c("a", "b", "c")))
+  wanted <- c("c", "new", "a")
+  expected <- matrix(c(9, 0, 7, 0, 0, 0, 3, 0, 1), 3, dimnames = list(wanted, wanted))
+
+  expect_equal(fcm_match(m, wanted), expected)
+  expect_equal(fcm_match(m, c("b", "a")), m[c("b", "a"), c("b", "a")])
+  expect_equal(fcm_match(m, "b"), m["b", "b", drop = FALSE])
+  expect_equal(as.matrix(fcm_match(as(m, "CsparseMatrix"), wanted)), expected)
+  matched <- fcm_match(quanteda::as.fcm(as(m, "CsparseMatrix")), wanted)
+  expect_s4_class(matched, "fcm")
+  expect_equal(as.matrix(matched), expected, ignore_attr = TRUE)
+
+  stack <- array(c(m, 2 * m), c(3, 3, 2), dimnames = list(rownames(m), colnames(m), c("x", "y")))
+  for (x in list(stack, as(stack, "SVT_SparseArray"))) {
+    out <- as.array(fcm_match(x, wanted))
+    expect_identical(dimnames(out), list(wanted, wanted, c("x", "y")))
+    expect_equal(out[, , "y"], 2 * expected)
+  }
+})

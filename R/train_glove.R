@@ -43,6 +43,9 @@
 #' @param verbose logical. Print progress information.
 #' @param threads integer. Number of threads. Default uses all available cores.
 #'
+#' @details
+#' **Experimental:** this may still change, or give wrong results in untested cases.
+#'
 #' @return An [embedding_model]. If `fcm` is 3D, it has one layer for each matrix. It
 #'   contains:
 #'   \describe{
@@ -142,15 +145,7 @@ train_glove <- function(
 	}
 	
 	# Convert to sparse triplet format
-	if (inherits(fcm, "fcm")) {
-		fcm_sparse <- methods::as(fcm, "TsparseMatrix")
-	} else if (inherits(fcm, "sparseMatrix")) {
-		fcm_sparse <- methods::as(fcm, "TsparseMatrix")
-	} else if (inherits(fcm, "SparseArray")) {
-		fcm_sparse <- as(fcm, "TsparseMatrix")
-	} else {
-		fcm_sparse <- methods::as(as.matrix(fcm), "TsparseMatrix")
-	}
+	fcm_sparse <- as_triplets(fcm)
 	
 	# Get vocabulary
 	row_vocab <- rownames(fcm_sparse)

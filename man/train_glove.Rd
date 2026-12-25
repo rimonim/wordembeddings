@@ -94,6 +94,9 @@ if requested.}
 (Global Vectors) algorithm. GloVe is a weighted matrix factorization method
 that learns embeddings by factorizing the log co-occurrence matrix.
 }
+\details{
+\strong{Experimental:} this may still change, or give wrong results in untested cases.
+}
 \examples{
 \dontrun{
 # Create a simple co-occurrence matrix

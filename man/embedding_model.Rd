@@ -9,6 +9,8 @@ and a record of how they were trained. A model can have several layers, such as
 time periods or communities, that share the same words.
 }
 \details{
+\strong{Experimental:} this may still change, or give wrong results in untested cases.
+
 A model is a list with these elements:
 \itemize{
 \item \code{word_embeddings}: a matrix (word x dimension), or a 3D array (word x dimension x

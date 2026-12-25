@@ -219,43 +219,38 @@ test_that("train_sgns.tokens with backward direction", {
   expect_true(all(is.finite(result$word_embeddings)))
 })
 
-test_that("train_sgns.tokens equivalence: FCM vs streaming with linear weights", {
-  skip("Integration test - enable to verify FCM/streaming equivalence")
-  
-  toks <- quanteda::tokens(
-    c("the quick brown fox jumps over the lazy dog",
-      "the brown dog is lazy",
-      "quick fox jumps high over the fence"),
-    remove_punct = TRUE
-  )
-  
-  ctx <- context_spec(window = 5, weights = "linear", min_count = 1)
-  
-  # Train from FCM
-  fcm_mat <- fcm(toks, context = ctx)
-  result_fcm <- train_sgns(
-    fcm_mat,
-    n_dims = 50,
-    epochs = 10,
-    seed = 42,
-    threads = 1,
-    verbose = FALSE
-  )
-  
-  # Train from tokens (streaming with weighted sampling)
-  result_tokens <- train_sgns(
-    toks,
-    context = ctx,
-    n_dims = 50,
-    epochs = 10,
-    seed = 42,
-    threads = 1,
-    verbose = FALSE
-  )
-  
-  # Embeddings should be highly correlated (>0.85)
-  cor_val <- cor(c(result_fcm$word_embeddings), c(result_tokens$word_embeddings))
-  expect_gt(cor_val, 0.85)
+test_that("train_sgns finds the same similarities from tokens and from an FCM", {
+  # Words have places on a circle, and each text stays around one place. Words that are
+  # close on the circle therefore occur together, and should get similar embeddings.
+  set.seed(1)
+  n_words <- 30
+  words <- paste0("w", seq_len(n_words))
+  toks <- quanteda::as.tokens(lapply(1:600, function(i) {
+    words[round(runif(1, 0, n_words) + rnorm(20, sd = 2.5)) %% n_words + 1]
+  }))
+
+  # Coordinates differ between any two runs, but cosine similarities should not
+  similarities <- function(model) {
+    w <- model$word_embeddings[words, ]
+    w <- w / sqrt(rowSums(w^2))
+    sims <- tcrossprod(w)
+    sims[lower.tri(sims)]
+  }
+
+  for (weights in c("linear", "none")) {
+    # fcm() does not subsample, so train_sgns() should not either
+    ctx <- context_spec(window = 5, weights = weights, subsample = 0)
+    train <- function(x, ...) {
+      similarities(train_sgns(x, n_dims = 10, epochs = 5, seed = 1, threads = 1, verbose = FALSE, ...))
+    }
+    from_tokens <- train(toks, context = ctx)
+    from_fcm <- train(fcm(toks, context = ctx))
+
+    # Two seeds of the same method differ by 0.02 to 0.06 on average, with a
+    # correlation of about 0.99. For unrelated models, the difference is about 0.4.
+    expect_lt(mean(abs(from_tokens - from_fcm)), 0.1)
+    expect_gt(cor(from_tokens, from_fcm), 0.95)
+  }
 })
 
 test_that("train_sgns input validation works", {
@@ -723,4 +718,44 @@ test_that("rownames match the vocabulary order from R filtering", {
   # Check that embeddings dimensions match vocabulary size
   expect_equal(length(vocab_words), nrow(m$word_embeddings))
   expect_equal(length(vocab_words), length(vocab_freqs))
+})
+
+test_that("train_sgns trains one layer per matrix of a 3D FCM", {
+  set.seed(1)
+  words <- letters[1:8]
+  counts <- array(as.numeric(rpois(8 * 8 * 2, 3)), c(8, 8, 2), dimnames = list(words, words, c("x", "y")))
+  train <- function(x, ...) {
+    train_sgns(x, n_dims = 3, epochs = 2, verbose = FALSE, threads = 1, ...)
+  }
+  dense <- train(counts)
+  expect_s3_class(dense, "embedding_model")
+  for (type in c("word_embeddings", "context_embeddings")) {
+    expect_identical(dim(dense[[type]]), c(8L, 3L, 2L))
+    expect_identical(dimnames(dense[[type]])[c(1, 3)], list(words, c("x", "y")))
+    expect_equal(dense[[type]][, , "y"], train(counts[, , "y"])[[type]])
+  }
+  expect_false(isTRUE(all.equal(dense$word_embeddings[, , "x"], dense$word_embeddings[, , "y"])))
+  sparse <- train(as(counts, "SVT_SparseArray"))
+  expect_equal(sparse$word_embeddings, dense$word_embeddings)
+
+  # Arguments are passed on
+  expect_false(isTRUE(all.equal(train(counts, regularization = 0.1)$word_embeddings, dense$word_embeddings)))
+})
+
+test_that("train_sgns refuses an FCM with different words in rows and columns", {
+  m <- matrix(1, 2, 3, dimnames = list(c("a", "b"), c("a", "b", "c")))
+  expect_error(train_sgns(m, verbose = FALSE), "same words")
+  expect_error(train_sgns(as(m, "CsparseMatrix"), verbose = FALSE), "same words")
+  expect_error(train_sgns(m[, c("b", "a")], verbose = FALSE), "same words")
+})
+
+test_that("training uses both halves of a symmetric matrix", {
+  m <- matrix(c(0, 5, 3, 5, 0, 4, 3, 4, 0), 3, dimnames = list(c("a", "b", "c"), c("a", "b", "c")))
+  full <- as(as(m, "CsparseMatrix"), "generalMatrix")
+  half <- Matrix::forceSymmetric(full)
+  for (train in list(train_sgns, train_glove)) {
+    fit <- function(x) train(x, n_dims = 2, epochs = 2, verbose = FALSE, threads = 1)$word_embeddings
+    expect_equal(fit(m), fit(full))
+    expect_equal(fit(half), fit(full))
+  }
 })

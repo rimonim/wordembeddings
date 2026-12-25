@@ -19,6 +19,8 @@
 #'	[embedding_model].
 #'
 #' @details
+#' **Experimental:** this may still change, or give wrong results in untested cases.
+#'
 #' All models must have the same words, though not necessarily in the same order.
 #' The output follows the order of the first model. To get the same words from
 #' different corpora, use the `vocab` argument of [context_spec()].
@@ -137,6 +139,16 @@ match_layer <- function(m, array, label) {
 		stop("Model ", label, " does not have the same row names as the first model.")
 	}
 	m[order, , drop = FALSE]
+}
+
+#' A 2D FCM as a list of its nonzero cells
+#'
+#' Symmetric matrices are often stored as one half. Both halves are included here.
+#' @noRd
+as_triplets <- function(fcm) {
+	if (!inherits(fcm, c("Matrix", "SparseArray"))) fcm <- methods::as(as.matrix(fcm), "CsparseMatrix")
+	if (inherits(fcm, "SparseArray")) fcm <- methods::as(fcm, "dgCMatrix")
+	methods::as(methods::as(fcm, "generalMatrix"), "TsparseMatrix")
 }
 
 #' One layer of a 3D FCM, in a format that svds() accepts

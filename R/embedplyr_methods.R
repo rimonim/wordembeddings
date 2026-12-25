@@ -135,7 +135,7 @@ last_match <- function(words, rows) length(rows) + 1L - match(words, rev(rows))
 as.embeddings.embedding_model <- function(x, layer = NULL, ...) {
 	layers <- find_layers(x, layer)
 	if (length(layers) != 1) stop("The model has ", n_layers(x), " layers. Pick one with `layer`.")
-	x <- with_word_embeddings(x)
+	x <- check_word_embeddings(x)
 	embedplyr::as.embeddings(layer_matrix(x$word_embeddings, layers), ...)
 }
 
@@ -144,12 +144,7 @@ as.embeddings.embedding_model <- function(x, layer = NULL, ...) {
 emb.embedding_model <- function(x, newdata, drop = TRUE, .keep_missing = FALSE, layer = NULL, ...) {
 	rlang::check_dots_empty()
 	layers <- find_layers(x, layer)
-	if (is.null(x$word_embeddings) && inherits(x, "dynamic_embeddings")) {
-		found <- unique(newdata[newdata %in% rownames(x$fcm)])
-		if (length(found) == 0) found <- rownames(x$fcm)[1]
-		x <- with_word_embeddings(x, found)
-	}
-	x <- with_word_embeddings(x)
+	x <- check_word_embeddings(x)
 	if (length(layers) == 1) {
 		return(embedplyr::emb(as_emb(layer_matrix(x$word_embeddings, layers)), newdata, drop = drop, .keep_missing = .keep_missing))
 	}
@@ -176,14 +171,14 @@ emb.embedding_model <- function(x, newdata, drop = TRUE, .keep_missing = FALSE, 
 #' @rdname embedplyr-methods
 #' @exportS3Method embedplyr::get_sims
 get_sims.embedding_model <- function(x, y, method = c("cosine", "cosine_squished", "euclidean", "minkowski", "dot_prod", "anchored"), ..., layer = NULL) {
-	x <- with_word_embeddings(x)
+	x <- check_word_embeddings(x)
 	by_layer(x, layer, function(m, k) embedplyr::get_sims(m, look_up(y, m), method = method, ...))
 }
 
 #' @rdname embedplyr-methods
 #' @exportS3Method embedplyr::sim_matrix
 sim_matrix.embedding_model <- function(x, method = c("cosine", "cosine_squished", "euclidean", "minkowski", "dot_prod", "anchored"), ..., tidy_output = FALSE, layer = NULL) {
-	x <- with_word_embeddings(x)
+	x <- check_word_embeddings(x)
 	by_layer(x, layer, function(m, k) embedplyr::sim_matrix(m, method = method, ..., tidy_output = tidy_output), bind = tidy_output)
 }
 
@@ -194,7 +189,7 @@ find_nearest.embedding_model <- function(
 	method = c("cosine", "euclidean", "minkowski", "dot_prod", "anchored"),
 	..., each = FALSE, include_self = TRUE, decreasing = NULL, get_sims = NULL, layer = NULL
 ) {
-	object <- with_word_embeddings(object)
+	object <- check_word_embeddings(object)
 	several <- length(find_layers(object, layer)) > 1
 	get_sims <- get_sims %||% several
 	out <- by_layer(object, layer, function(m, k) {
@@ -219,7 +214,7 @@ bind_tables <- function(tables) {
 #' @rdname embedplyr-methods
 #' @exportS3Method embedplyr::normalize_rows
 normalize_rows.embedding_model <- function(x, ..., layer = NULL) {
-	x <- keep_layers(with_word_embeddings(x), layer)
+	x <- keep_layers(check_word_embeddings(x), layer)
 	for (k in seq_len(n_layers(x))) {
 		m <- embedplyr::normalize_rows(layer_matrix(x$word_embeddings, k), ...)
 		if (length(dim(x$word_embeddings)) == 3) x$word_embeddings[, , k] <- m else x$word_embeddings[] <- m
@@ -231,7 +226,7 @@ normalize_rows.embedding_model <- function(x, ..., layer = NULL) {
 #' @exportS3Method embedplyr::align_embeddings
 align_embeddings.embedding_model <- function(x, y = NULL, matching = NULL, max_iter = 100, tol = 1e-6, layer = NULL, ...) {
 	rlang::check_dots_empty()
-	x <- with_word_embeddings(x)
+	x <- check_word_embeddings(x)
 	# Before layers are dropped, so that `y` can be any layer
 	to <- alignment_target(x, y)
 	x <- keep_layers(x, layer)
@@ -268,7 +263,7 @@ align_embeddings.embedding_model <- function(x, y = NULL, matching = NULL, max_i
 alignment_target <- function(x, y) {
 	if (is.null(y)) return(NULL)
 	if (inherits(y, "embedding_model")) {
-		w <- with_word_embeddings(y)$word_embeddings
+		w <- check_word_embeddings(y)$word_embeddings
 		return(if (length(dim(w)) == 3) rowMeans(w, dims = 2) else w)
 	}
 	if (length(dim(y)) == 2) return(as.matrix(y))
@@ -354,7 +349,7 @@ total_dist.embedding_model <- function(
 	method = c("euclidean", "minkowski", "cosine", "cosine_squished", "dot_prod"),
 	average = FALSE, se = FALSE, ..., layer = NULL
 ) {
-	x <- with_word_embeddings(x)
+	x <- check_word_embeddings(x)
 	layers <- find_layers(x, layer)
 	x_layers <- layer_names(x)[layers]
 	get_x <- function(k) as_emb(layer_matrix(x$word_embeddings, k))
@@ -371,7 +366,7 @@ total_dist.embedding_model <- function(
 		if (!inherits(y, "embedding_model")) {
 			y <- new_embedding_model(as.matrix(y))
 		}
-		y <- with_word_embeddings(y)
+		y <- check_word_embeddings(y)
 		get_y <- function(k) as_emb(layer_matrix(y$word_embeddings, k))
 		if (n_layers(y) == 1) {
 			pairs <- data.frame(x = layers, y = 1L)

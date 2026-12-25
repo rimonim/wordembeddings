@@ -185,7 +185,7 @@ fcm_smooth <- function(fcm, method = "goodturing", crit = 1.96, smoothing = 1, e
 	if (length(dim(fcm)) == 3) {
 		fcm_ids <- dimnames(fcm)[[3]]
 		fcm <- lapply(seq_len(dim(fcm)[3]), function(i) {
-			fcm_smooth(fcm[,,i], method = method, crit = crit, estimate_zeros = estimate_zeros)
+			fcm_smooth(fcm[,,i], method = method, crit = crit, smoothing = smoothing, estimate_zeros = estimate_zeros)
 		})
 		fcm <- do.call(S4Arrays::abind, c(fcm, along = 3))
 		dimnames(fcm)[[3]] <- fcm_ids
@@ -194,7 +194,7 @@ fcm_smooth <- function(fcm, method = "goodturing", crit = 1.96, smoothing = 1, e
 
 	# convert to TsparseMatrix if necessary
 	if (is_quanteda || is_sparseMatrix || is_SparseArray) {
-		fcm <- methods::as(fcm, "TsparseMatrix")
+		fcm <- as_triplets(fcm)
 	}else{
 		fcm <- as.matrix(fcm)
 	}
@@ -257,8 +257,7 @@ fcm_smooth <- function(fcm, method = "goodturing", crit = 1.96, smoothing = 1, e
 				fcm <- as.matrix(fcm)
 				fcm[-nz_indices] <- P0/(length(fcm) - length(nz_indices))
 			}else{
-				nz_indices <- which(fcm != 0, arr.ind = TRUE)
-				fcm[fcm == 0] <- P0/(length(fcm) - length(nz_indices))
+				fcm[fcm == 0] <- P0/sum(fcm == 0)
 			}
 		}
 	}else if (method == "laplace") {
